@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("reveals passwords only while held and validates registration before sending", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   let signUpRequests = 0;
   await page.route("**/api/auth/sign-up/email", async (route) => {
     signUpRequests++;
