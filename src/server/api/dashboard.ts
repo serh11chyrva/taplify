@@ -5,9 +5,8 @@ import { setCookie } from "hono/cookie";
 import { lastOrganizationCookie } from "@/lib/dashboard/organizations";
 import { getSession } from "@/server/services/session";
 import { createOrganization, listOrganizations, renameOrganization, requireOrganization } from "@/server/dashboard/organizations";
-import { DashboardError, missingResource } from "@/server/dashboard/errors";
+import { DashboardError } from "@/server/dashboard/errors";
 import { publicSiteOrigin } from "@/server/env";
-import { dashboardFeatures } from "@/server/dashboard/features";
 import { directoryFilters } from "@/lib/dashboard/pages";
 import { leadFilters } from "@/lib/dashboard/leads";
 import { reportRange } from "@/lib/dashboard/analytics";
@@ -46,7 +45,6 @@ export async function jsonBody(request: Request) {
 
 dashboardApi.use("*", async (c, next) => {
   c.header("Cache-Control", "private, no-store");
-  if (!dashboardFeatures().dashboard) throw missingResource();
   if (c.req.method !== "GET" && c.req.method !== "HEAD") checkWriteOrigin(c.req.raw);
   const session = await getSession(c.req.raw.headers);
   if (!session) throw new DashboardError(401, "UNAUTHENTICATED", "Sign in to continue.");

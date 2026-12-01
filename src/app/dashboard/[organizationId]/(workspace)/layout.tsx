@@ -2,7 +2,7 @@ import { DashboardFrame } from "../../_components/dashboard-frame";
 import { listOrganizations } from "@/server/dashboard/organizations";
 import { workspace } from "@/server/dashboard/read";
 import { sidebarPages } from "@/server/dashboard/pages";
-import { dashboardFeatures } from "@/server/dashboard/features";
+import { getPageAnalyticsSecret } from "@/server/env";
 import { organizationCan } from "@/lib/dashboard/organizations";
 
 export default async function WorkspaceLayout({ children, params }: {
@@ -15,6 +15,6 @@ export default async function WorkspaceLayout({ children, params }: {
     listOrganizations(user.id), sidebarPages(user.id, organizationId),
   ]);
   return <DashboardFrame organization={organization} organizations={organizations} projects={projects}
-    analytics={dashboardFeatures().analytics && organizationCan(organization.role, "analytics:read")}
+    analytics={Boolean(getPageAnalyticsSecret()) && organizationCan(organization.role, "analytics:read")}
     account={{ name: user.name, email: user.email }}>{children}</DashboardFrame>;
 }

@@ -113,7 +113,6 @@ test("scopes resources and resolves concurrent page writes", async ({ context, b
 });
 
 test("validates form versions and records a submission once", async ({ context }) => {
-  test.skip(process.env.PAGE_FORMS_ENABLED !== "true", "Requires the contact form release");
   const { organizationId } = await register(context);
   const api = `/api/organizations/${organizationId}/pages`;
   const { id: pageId } = await (await context.request.post(api, {
@@ -168,7 +167,6 @@ test("validates form versions and records a submission once", async ({ context }
 });
 
 test("collects consented views across pages and stops after withdrawal", async ({ context, browser }) => {
-  test.skip(process.env.PAGE_ANALYTICS_ENABLED !== "true", "Requires the page analytics release");
   test.setTimeout(60000);
   const { organizationId, page: dashboard } = await register(context);
   const api = `/api/organizations/${organizationId}`;
@@ -257,7 +255,7 @@ async function mailLink(email: string, subject: string): Promise<string> {
 }
 
 test("verifies invitation recipients, enforces roles, and revokes access", async ({ context, browser }) => {
-  test.skip(process.env.ORGANIZATION_INVITATIONS_ENABLED !== "true" || !process.env.TAPLIFY_TEST_MAILBOX, "Requires the test mail transport");
+  test.skip(!process.env.TAPLIFY_TEST_MAILBOX, "Requires the test mail transport");
   test.setTimeout(90000);
   await register(context);
   const created = await context.request.post("/api/organizations", { data: { name: "Dashboard team" } });

@@ -10,7 +10,7 @@ import { pageSummary, readDraft } from "@/server/dashboard/pages";
 import { dashboardRead, workspace } from "@/server/dashboard/read";
 import { publicUrl } from "@/server/dashboard/publication";
 import { loadAnalytics } from "@/server/dashboard/analytics";
-import { dashboardFeatures } from "@/server/dashboard/features";
+import { getPageAnalyticsSecret } from "@/server/env";
 
 export default async function PageFocus({ params }: { params: Promise<{ organizationId: string; pageId: string }> }) {
   const { organizationId, pageId } = await params;
@@ -19,7 +19,7 @@ export default async function PageFocus({ params }: { params: Promise<{ organiza
   const [draft, analytics] = await dashboardRead(() => Promise.all([
     page.status !== "archived" && organizationCan(organization.role, "draft:write")
       ? readDraft(user.id, organizationId, pageId).then((result) => result.draft) : null,
-    dashboardFeatures().analytics && organizationCan(organization.role, "analytics:read")
+    getPageAnalyticsSecret() && organizationCan(organization.role, "analytics:read")
       ? loadAnalytics(user.id, organizationId, reportRange({ range: "7" }), pageId) : null,
   ]));
   const address = pagePath(organizationId, pageId);

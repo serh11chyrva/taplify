@@ -4,7 +4,6 @@ import { leadStatus, type Lead, type LeadFilters } from "@/lib/dashboard/leads";
 import { resourceId } from "@/lib/dashboard/organizations";
 import { escapeRegex } from "@/lib/dashboard/pages";
 import { getLeadModel, type LeadRecord } from "@/server/db/models/lead";
-import { dashboardFeatures } from "./features";
 import { missingResource, validate } from "./errors";
 import { requirePage } from "./pages";
 
@@ -34,7 +33,6 @@ export function leadQuery(organizationId: string, pageId: string, filters: LeadF
 }
 
 export async function requireInbox(userId: string, organizationId: string, pageId: string, permission: "leads:manage" | "leads:delete" | "leads:export" = "leads:manage") {
-  if (!dashboardFeatures().forms) throw missingResource();
   return requirePage(userId, organizationId, pageId, permission);
 }
 

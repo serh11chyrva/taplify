@@ -88,11 +88,7 @@ jobs:
     timeout-minutes: 20
     env:
       TAPLIFY_DASHBOARD_E2E: "true"
-      DASHBOARD_ENABLED: "true"
-      PAGE_FORMS_ENABLED: "true"
-      PAGE_ANALYTICS_ENABLED: "true"
       PAGE_ANALYTICS_SECRET: dashboard-browser-tests-use-a-page-metrics-key
-      ORGANIZATION_INVITATIONS_ENABLED: "true"
       RESEND_API_KEY: test-resend-key
       TAPLIFY_MAIL_FROM: Taplify QA <qa@example.test>
       MONGODB_URI: mongodb://127.0.0.1:27017/taplify_dashboard_test?replicaSet=taplify&directConnection=true

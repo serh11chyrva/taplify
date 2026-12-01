@@ -26,20 +26,18 @@ Open [localhost:3000](http://localhost:3000). The landing page and health endpoi
 | `MONGODB_DB_NAME` | Database name, defaults to `taplify`. |
 | `BETTER_AUTH_SECRET` | Random secret of at least 32 characters. |
 | `BETTER_AUTH_URL` | Exact application origin, e.g. `http://localhost:3000`. |
+| `PAGE_ANALYTICS_SECRET` | Enables published page analytics and dashboard reports. Use an independent random secret of at least 32 characters to sign cookies and derive organization-scoped visitor identifiers. |
 | `GOOGLE_CLIENT_ID` | Optional Google OAuth web application client ID. Set with the Google client secret to enable Google authentication. |
 | `GOOGLE_CLIENT_SECRET` | Optional Google OAuth client secret. |
 | `NEXT_PUBLIC_GA4_MEASUREMENT_ID` | Optional GA4 web stream ID (`G-…`). Set it before building. |
-| `DASHBOARD_ENABLED` | Set to `true` to open the workspace dashboard and its authoring API. |
-| `PAGE_FORMS_ENABLED` | Enables the contact form builder, public submissions, and the page lead inbox. |
-| `PAGE_ANALYTICS_ENABLED` | Enables public page analytics and organization and page reports. |
-| `PAGE_ANALYTICS_SECRET` | Independent random secret of at least 32 characters for page analytics cookies and organization-scoped visitor identifiers. |
-| `ORGANIZATION_INVITATIONS_ENABLED` | Enables issuing and accepting organization invitations and verifying recipient email addresses. |
-| `RESEND_API_KEY` | Server-only key used for transactional email. |
+| `RESEND_API_KEY` | Server-only key for sending invitations and verification emails. Set it with `TAPLIFY_MAIL_FROM`. |
 | `TAPLIFY_MAIL_FROM` | Sender address on a verified Resend domain. Accepts a display name and address. |
 | `PUBLIC_SITE_ORIGIN` | Canonical origin for published links. Defaults to the authentication origin. |
 | `BLOB_READ_WRITE_TOKEN` | Token for a private Vercel Blob store, required for page images. |
 
-Generate an auth secret with:
+For the dashboard and page analytics on Vercel Production, set `MONGODB_URI`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, and `PAGE_ANALYTICS_SECRET`. Set `BETTER_AUTH_URL` to the production HTTPS origin. The dashboard and contact forms are available with the database and authentication configured.
+
+To generate a secret, run this command once per value. Use a different value for page analytics, authentication, and each deployment environment.
 
 ```sh
 node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
@@ -134,17 +132,17 @@ Mongoose automatic index creation is disabled. `db:indexes` creates application 
 
 ## Dashboard rollout
 
-Apply the application indexes in the target database before enabling `DASHBOARD_ENABLED`. Use a test Atlas database and a private Blob store on Vercel Preview. Set `PUBLIC_SITE_ORIGIN` to the deployment's canonical origin, and verify sign-in, page creation, preview, guest publishing, and archive restoration. Disabling authoring keeps existing published pages available.
+Before deploying, apply the application indexes with `node scripts/create-indexes.mjs` using the target database settings. Use a test Atlas database and a private Blob store on Vercel Preview. Verify sign-in, page creation, preview, guest publishing, and archive restoration.
 
-Enable `PAGE_FORMS_ENABLED` after applying the lead, receipt, and event indexes. Submit an inquiry on a published test page and verify its receipt, inbox details, status, and filtered CSV. Removing a lead deletes its answers while keeping the successful submission count and duplicate-prevention receipt.
+Submit an inquiry on a published test page and verify its receipt, inbox details, status, and filtered CSV. Removing a lead deletes its answers while keeping the successful submission count and duplicate-prevention receipt.
 
-Set `PAGE_ANALYTICS_SECRET` and enable `PAGE_ANALYTICS_ENABLED` after applying the event and expiration indexes. Page analytics has an independent consent choice. Report dates use UTC, and unique visitors are consenting browsers deduplicated across the pages of one organization. The identifier expires after 90 days, and event records expire after 90 days. Submissions count whether the visitor allows analytics or not.
+Set `PAGE_ANALYTICS_SECRET` to enable page analytics. Keep the value stable across deployments to preserve visitor identifiers. Page analytics has an independent consent choice. Report dates use UTC, and unique visitors are consenting browsers deduplicated across the pages of one organization. The identifier expires after 90 days, and event records expire after 90 days. Submissions count regardless of the visitor's analytics preference.
 
-For collaboration, verify the sender domain in Resend, disable provider open and click tracking for transactional mail, and set `RESEND_API_KEY` and `TAPLIFY_MAIL_FROM` in the target environment. Enable `ORGANIZATION_INVITATIONS_ENABLED` after applying the invitation indexes. On Preview, create a shared organization, send test invitations to both roles, complete email verification and acceptance, and revoke a test membership. Invite links use the origin in `BETTER_AUTH_URL`.
+To send invitations and verification emails, verify the sender domain in Resend, disable provider open and click tracking for transactional mail, and set `RESEND_API_KEY` and `TAPLIFY_MAIL_FROM` in the target environment. On Preview, create a shared organization, send test invitations to both roles, complete email verification and acceptance, and revoke a test membership. Invite links use the origin in `BETTER_AUTH_URL`.
 
 Owners manage access and publishing. Editors create and edit page drafts and media. Operators review and triage leads and read reports. Personal organizations are private to their owners. Invitations expire after seven days and require the invited and verified email address. Send again revokes the earlier link and issues a fresh invitation.
 
-For rollback, turn off the affected feature flag and redeploy. Disabling forms pauses new submissions. Disabling analytics pauses event collection and reports. Disabling invitations pauses issuing and accepting links while the server continues checking current memberships. Use the returned error code and Vercel request ID to trace delivery or data failures.
+To roll back an application change, redeploy the previous working version. Use the returned error code and Vercel request ID to trace delivery or data failures.
 
 The Dashboard workflow in CI runs against an isolated MongoDB replica set. It covers email sign-in, publishing, concurrent saves, forms, filtered CSV, analytics consent, invitation verification, and revocation. The test process intercepts Resend and writes messages to its temporary fixture so no external mail is sent.
 

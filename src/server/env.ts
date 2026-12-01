@@ -45,6 +45,11 @@ export function isAuthConfigured() {
   return databaseSchema.safeParse(process.env).success && authSchema.safeParse(process.env).success;
 }
 
+export function getPageAnalyticsSecret() {
+  const secret = process.env.PAGE_ANALYTICS_SECRET;
+  return secret && secret.length >= 32 ? secret : undefined;
+}
+
 export function getBlobToken() {
   return z.string().min(1).parse(process.env.BLOB_READ_WRITE_TOKEN);
 }

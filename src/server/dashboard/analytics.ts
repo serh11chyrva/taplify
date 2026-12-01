@@ -6,8 +6,8 @@ import { embedSource } from "@/lib/dashboard/embed";
 import { resourceId } from "@/lib/dashboard/organizations";
 import { getPageEventModel, eventRetentionMs } from "@/server/db/models/page-event";
 import { getPageModel } from "@/server/db/models/page";
+import { getPageAnalyticsSecret } from "@/server/env";
 import { DashboardError, isDuplicateKey, missingResource, validate } from "./errors";
-import { dashboardFeatures } from "./features";
 import { organizationVisitor, requestBrowser } from "./analytics-consent";
 import { requireOrganization } from "./organizations";
 import { requirePage } from "./pages";
@@ -46,7 +46,7 @@ function trackedLinks(draft: PageDraft) {
 }
 
 export async function recordPageEvent(slug: string, request: Request, raw: unknown) {
-  if (!dashboardFeatures().analytics) throw missingResource();
+  if (!getPageAnalyticsSecret()) throw missingResource();
   if (!requestBrowser(request)) return { recorded: false };
   const input = validate(eventInput, raw);
   const page = await publishedPage(slug);
@@ -73,7 +73,7 @@ export async function recordPageEvent(slug: string, request: Request, raw: unkno
 }
 
 export async function loadAnalytics(userId: string, organizationId: string, range: ReportRange, pageId?: string) {
-  if (!dashboardFeatures().analytics) throw missingResource();
+  if (!getPageAnalyticsSecret()) throw missingResource();
   if (pageId) await requirePage(userId, organizationId, pageId, "analytics:read");
   else await requireOrganization(userId, organizationId, "analytics:read");
 

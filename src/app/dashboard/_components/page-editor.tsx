@@ -16,8 +16,8 @@ import { AppearanceEditor } from "./appearance-editor";
 import { PublishButton } from "./publication-actions";
 import { FormEditor } from "./form-editor";
 
-export function PageEditor({ organizationId, page, draft: initial, revision: initialRevision, formsEnabled, canPublish }: {
-  organizationId: string; page: PageSummary; draft: PageDraft; revision: number; formsEnabled: boolean; canPublish: boolean;
+export function PageEditor({ organizationId, page, draft: initial, revision: initialRevision, canPublish }: {
+  organizationId: string; page: PageSummary; draft: PageDraft; revision: number; canPublish: boolean;
 }) {
   const router = useRouter();
   const pageId = page.id;
@@ -70,7 +70,7 @@ export function PageEditor({ organizationId, page, draft: initial, revision: ini
   }
 
   function addBlock(type: Block["type"]) {
-    if (draft.blocks.length >= 30 || (type === "contact" && (!formsEnabled || form))) return;
+    if (draft.blocks.length >= 30 || (type === "contact" && form)) return;
     const block = createBlock(type);
     change({ ...draft, blocks: [...draft.blocks, block] });
     setSelected(block.id);
@@ -134,8 +134,8 @@ export function PageEditor({ organizationId, page, draft: initial, revision: ini
           <div className="flex gap-1 rounded-lg border bg-surface p-1" role="group" aria-label="Editor section">
             <Button type="button" variant="ghost" size="sm" className="aria-pressed:bg-muted" disabled={uploading} aria-pressed={tab === "blocks"} onClick={() => setTab("blocks")}>Blocks</Button>
             <Button type="button" variant="ghost" size="sm" className="aria-pressed:bg-muted" disabled={uploading} aria-pressed={tab === "appearance"} onClick={() => setTab("appearance")}>Appearance</Button>
-            {formsEnabled && <Button type="button" variant="ghost" size="sm" className="aria-pressed:bg-muted" disabled={uploading}
-              aria-pressed={tab === "form"} onClick={() => setTab("form")}>Form</Button>}
+            <Button type="button" variant="ghost" size="sm" className="aria-pressed:bg-muted" disabled={uploading}
+              aria-pressed={tab === "form"} onClick={() => setTab("form")}>Form</Button>
           </div>
           {tab === "appearance" ? (
             <fieldset className="grid min-w-0 gap-4 rounded-xl border bg-surface p-4" disabled={saving}>
@@ -156,7 +156,7 @@ export function PageEditor({ organizationId, page, draft: initial, revision: ini
             <div className="flex flex-wrap gap-1">
               <select className="dashboard-input" aria-label="Block type" value={blockType}
                 onChange={(event) => setBlockType(event.target.value as Block["type"])}>
-                {Object.entries(blockNames).filter(([type]) => type !== "contact" || formsEnabled).map(([type, label]) =>
+                {Object.entries(blockNames).map(([type, label]) =>
                   <option key={type} value={type} disabled={type === "contact" && Boolean(form)}>{label}</option>)}
               </select>
               <Button type="button" variant="outline" size="sm"
@@ -190,7 +190,7 @@ export function PageEditor({ organizationId, page, draft: initial, revision: ini
           </ul>
           {active && <div className="grid min-w-0 gap-3 border-t pt-4">
             <h3 className="font-semibold">{blockNames[active.type]}</h3>
-            {active.type === "contact" ? (formsEnabled && <Button type="button" variant="outline" className="justify-self-start"
+            {active.type === "contact" ? (<Button type="button" variant="outline" className="justify-self-start"
               onClick={() => setTab("form")}>Edit form fields</Button>) :
               <BlockInspector key={`${active.id}:${revision}`} block={active} onChange={replaceBlock}
                 organizationId={organizationId} onBusy={setUploading} />}

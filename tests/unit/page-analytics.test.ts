@@ -3,6 +3,8 @@ import { reportRange, summarizeAnalytics, type AnalyticsSample } from "@/lib/das
 import { pageAnalyticsCookie, pageAnalyticsDeclineCookie, pageAnalyticsSeconds } from "@/lib/dashboard/analytics-consent";
 import { consentedBrowser, createAnalyticsCookie, organizationVisitor } from "@/server/dashboard/analytics-consent";
 
+const analyticsSecret = "test-page-analytics-secret-at-least-32-characters";
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -30,8 +32,7 @@ test("uses inclusive UTC calendar dates and bounds a custom range", () => {
 });
 
 test("rejects a tampered or expired visitor token and respects withdrawal", () => {
-  vi.stubEnv("PAGE_ANALYTICS_ENABLED", "true");
-  vi.stubEnv("PAGE_ANALYTICS_SECRET", "test-page-analytics-secret-at-least-32-characters");
+  vi.stubEnv("PAGE_ANALYTICS_SECRET", analyticsSecret);
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-11-28T10:00:00Z"));
   const token = createAnalyticsCookie();
@@ -43,4 +44,13 @@ test("rejects a tampered or expired visitor token and respects withdrawal", () =
   expect(organizationVisitor(new Request(request, { headers: { cookie: `${cookie}; ${pageAnalyticsDeclineCookie}=1` } }), "first")).toBeUndefined();
   vi.advanceTimersByTime(pageAnalyticsSeconds * 1000);
   expect(consentedBrowser(token)).toBeUndefined();
+});
+
+test.each([undefined, "too-short"])("requires a valid secret to use visitor cookies (%s)", (secret) => {
+  vi.stubEnv("PAGE_ANALYTICS_SECRET", analyticsSecret);
+  const token = createAnalyticsCookie();
+
+  vi.stubEnv("PAGE_ANALYTICS_SECRET", secret);
+  expect(consentedBrowser(token)).toBeUndefined();
+  expect(() => createAnalyticsCookie()).toThrow("This resource is unavailable.");
 });

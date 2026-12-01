@@ -8,15 +8,15 @@ import { publishedImage } from "@/server/dashboard/publication";
 import { acceptSubmission, liveForm } from "@/server/dashboard/submissions";
 import { DashboardError, missingResource, validate } from "@/server/dashboard/errors";
 import { consentedBrowser, createAnalyticsCookie } from "@/server/dashboard/analytics-consent";
-import { dashboardFeatures } from "@/server/dashboard/features";
 import { recordPageEvent } from "@/server/dashboard/analytics";
+import { getPageAnalyticsSecret } from "@/server/env";
 import { checkWriteOrigin, jsonBody } from "./dashboard";
 
 export const publicPagesApi = new Hono().basePath("/public/pages");
 
 publicPagesApi.post("/consent", bodyLimit({ maxSize: 512 }), async (c) => {
   checkWriteOrigin(c.req.raw);
-  if (!dashboardFeatures().analytics) throw missingResource();
+  if (!getPageAnalyticsSecret()) throw missingResource();
   const { granted } = validate(z.object({ granted: z.boolean() }), await jsonBody(c.req.raw));
   const options = {
     path: "/", httpOnly: true, sameSite: "Lax" as const, secure: new URL(c.req.url).protocol === "https:",

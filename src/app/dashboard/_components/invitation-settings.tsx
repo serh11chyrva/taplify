@@ -11,8 +11,8 @@ import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/r
 const stateLabels = { pending: "Pending", accepted: "Accepted", revoked: "Revoked", expired: "Expired" };
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
-export function InvitationSettings({ organizationId, invitations }: {
-  organizationId: string; invitations: OrganizationInvitation[];
+export function InvitationSettings({ organizationId, invitations, canSend }: {
+  organizationId: string; invitations: OrganizationInvitation[]; canSend: boolean;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -65,17 +65,19 @@ export function InvitationSettings({ organizationId, invitations }: {
   return (
     <section className="space-y-4 rounded-xl border bg-surface p-5">
       <h2 className="font-semibold">Invitations</h2>
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-        <label className="grid min-w-0 flex-1 gap-2 text-sm">Email address
-          <input value={email} type="email" required maxLength={254} className="dashboard-input" disabled={pending} onChange={(event) => setEmail(event.target.value)} />
-        </label>
-        <label className="grid gap-2 text-sm">Role
-          <select className="dashboard-input" value={role} disabled={pending} onChange={(event) => setRole(event.target.value as TeamRole)}>
-            <option value="editor">Editor</option><option value="operator">Operator</option>
-          </select>
-        </label>
-        <Button type="submit" disabled={pending}><MailPlus size={15} aria-hidden="true" /> Send invitation</Button>
-      </form>
+      {canSend && (
+        <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
+          <label className="grid min-w-0 flex-1 gap-2 text-sm">Email address
+            <input value={email} type="email" required maxLength={254} className="dashboard-input" disabled={pending} onChange={(event) => setEmail(event.target.value)} />
+          </label>
+          <label className="grid gap-2 text-sm">Role
+            <select className="dashboard-input" value={role} disabled={pending} onChange={(event) => setRole(event.target.value as TeamRole)}>
+              <option value="editor">Editor</option><option value="operator">Operator</option>
+            </select>
+          </label>
+          <Button type="submit" disabled={pending}><MailPlus size={15} aria-hidden="true" /> Send invitation</Button>
+        </form>
+      )}
       {feedback && <p role={feedback.error ? "alert" : "status"} className={feedback.error ? "text-sm text-danger" : "text-sm text-muted-foreground"}>{feedback.message}</p>}
       {invitations.length ? <ul className="grid divide-y border-t">
         {invitations.map((invitation) => (
@@ -88,7 +90,7 @@ export function InvitationSettings({ organizationId, invitations }: {
               </p>
             </div>
             {invitation.state === "pending" && <div className="flex gap-1">
-              <Button variant="outline" size="sm" type="button" disabled={pending} onClick={() => void send(invitation.email, invitation.role, true)}>Send again</Button>
+              {canSend && <Button variant="outline" size="sm" type="button" disabled={pending} onClick={() => void send(invitation.email, invitation.role, true)}>Send again</Button>}
               <Button variant="ghost" size="sm" type="button" disabled={pending} onClick={() => void revoke(invitation.id)}>Revoke</Button>
             </div>}
           </li>

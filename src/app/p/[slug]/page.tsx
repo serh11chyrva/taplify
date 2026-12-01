@@ -8,8 +8,8 @@ import { pageAnalyticsCookie, pageAnalyticsDeclineCookie } from "@/lib/dashboard
 import { PageRenderer } from "@/components/pages/page-renderer";
 import { PublicPageAnalytics } from "@/components/pages/public-page-analytics";
 import { publishedPage, publicUrl } from "@/server/dashboard/publication";
-import { dashboardFeatures } from "@/server/dashboard/features";
 import { analyticsChoice } from "@/server/dashboard/analytics-consent";
+import { getPageAnalyticsSecret } from "@/server/env";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +27,11 @@ export default async function PublicPage({ params }: PublicPageProps) {
   const { slug } = await params;
   const page = await loadPage(slug);
   if (!page) notFound();
-  const features = dashboardFeatures();
-  const jar = features.analytics ? await cookies() : undefined;
+  const jar = getPageAnalyticsSecret() ? await cookies() : undefined;
   const content = (
     <>
       <PageRenderer draft={page.draft} mediaBase={`/api/public/pages/${slug}/media`}
-        form={features.forms && page.formVersion ? { slug, version: page.formVersion } : undefined} />
+        form={page.formVersion ? { slug, version: page.formVersion } : undefined} />
       <footer className="mx-auto max-w-lg px-5 pt-5 pb-5 text-sm opacity-80">
         <Link href={COOKIE_POLICY_PATH} className="underline underline-offset-4">Cookie Policy</Link>
       </footer>

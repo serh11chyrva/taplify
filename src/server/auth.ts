@@ -4,7 +4,6 @@ import { betterAuth } from "better-auth/minimal";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { getMongoClient } from "@/server/db/mongodb";
 import { getAuthEnv, getDatabaseEnv, getGoogleAuthEnv } from "@/server/env";
-import { dashboardFeatures } from "@/server/dashboard/features";
 import { mailConfigured, sendTransactionalMail } from "@/server/dashboard/mail";
 
 async function createAuth() {
@@ -21,7 +20,7 @@ async function createAuth() {
       google: { clientId: google.GOOGLE_CLIENT_ID, clientSecret: google.GOOGLE_CLIENT_SECRET },
     } : {},
     emailAndPassword: { enabled: true, requireEmailVerification: false, autoSignIn: true },
-    emailVerification: dashboardFeatures().collaboration && mailConfigured() ? {
+    emailVerification: mailConfigured() ? {
       sendOnSignUp: false,
       sendOnSignIn: false,
       expiresIn: 3600,

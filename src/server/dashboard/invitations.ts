@@ -7,7 +7,6 @@ import { getInvitationModel, type InvitationRecord } from "@/server/db/models/or
 import { getMembershipModel, getOrganizationModel } from "@/server/db/models/organization";
 import { getAuthEnv } from "@/server/env";
 import { DashboardError, isDuplicateKey, missingResource, validate } from "./errors";
-import { dashboardFeatures } from "./features";
 import { mailConfigured, sendTransactionalMail } from "./mail";
 import { requireOrganization } from "./organizations";
 import { limitPublicRequest } from "./rate-limit";
@@ -29,12 +28,7 @@ export async function requireTeamOwner(userId: string, organizationId: string) {
   return organization;
 }
 
-function requireInvitationRelease() {
-  if (!dashboardFeatures().collaboration) throw missingResource();
-}
-
 export async function listInvitations(userId: string, organizationId: string) {
-  requireInvitationRelease();
   await requireTeamOwner(userId, organizationId);
   const records = await getInvitationModel().find({ organizationId }).sort({ createdAt: -1, _id: 1 }).limit(100).lean();
   return records.map((record) => invitationDto(record));
@@ -62,7 +56,6 @@ async function deliver(record: InvitationRecord) {
 }
 
 export async function createInvitation(userId: string, organizationId: string, request: Request, raw: unknown) {
-  requireInvitationRelease();
   const organization = await requireTeamOwner(userId, organizationId);
   if (!mailConfigured()) throw new DashboardError(503, "MAIL_NOT_CONFIGURED", "Email delivery is not configured.");
   const input = validate(inviteInput, raw);
@@ -108,8 +101,7 @@ export async function revokeInvitation(userId: string, organizationId: string, i
 }
 
 async function invitationForRecipient(user: Recipient, invitationId: string) {
-  requireInvitationRelease();
-  if (!dashboardFeatures().dashboard || !resourceId.safeParse(invitationId).success) throw missingResource();
+  if (!resourceId.safeParse(invitationId).success) throw missingResource();
   await connectMongoose();
   const record = await getInvitationModel().findOne({ _id: invitationId, email: user.email.trim().toLowerCase() }).lean();
   if (!record || (record.state === "accepted" && record.acceptedBy !== user.id)) throw missingResource();
