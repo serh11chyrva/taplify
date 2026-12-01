@@ -11,16 +11,16 @@ export type AuthPageProps = {
 export async function AuthPage({ searchParams, signUp = false }: AuthPageProps & { signUp?: boolean }) {
   const { error, next } = await searchParams;
   const destination = dashboardDestination(next);
-  const emailEnabled = isAuthConfigured();
+  const passwordEnabled = isAuthConfigured();
 
   return (
     <section className={styles.card} aria-labelledby="auth-title">
       <h1 id="auth-title">{signUp ? "Create an account" : "Sign in"}</h1>
-      {!emailEnabled && <p className={styles.note}>Authentication is temporarily unavailable.</p>}
+      {!passwordEnabled && <p className={styles.note}>Authentication is temporarily unavailable.</p>}
       <AuthForm
         signUp={signUp}
-        emailEnabled={emailEnabled}
-        googleEnabled={emailEnabled && Boolean(getGoogleAuthEnv())}
+        passwordEnabled={passwordEnabled}
+        googleEnabled={passwordEnabled && Boolean(getGoogleAuthEnv())}
         googleCallbackFailed={Boolean(error)}
         destination={destination}
       />

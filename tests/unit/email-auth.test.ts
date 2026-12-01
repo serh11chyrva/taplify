@@ -32,7 +32,7 @@ function sessionCookie(response: Response) {
 
 afterEach(() => vi.unstubAllEnvs());
 
-test("registers, signs in, and signs out with email and password without Google credentials", async () => {
+test("registers by email and signs in by email or username without Google credentials", async () => {
   vi.stubEnv("MONGODB_URI", "mongodb://localhost:27017/taplify");
   vi.stubEnv("MONGODB_DB_NAME", "taplify");
   vi.stubEnv("BETTER_AUTH_SECRET", randomBytes(32).toString("base64"));
@@ -71,16 +71,20 @@ test("registers, signs in, and signs out with email and password without Google 
   expect(taken.status).toBe(409);
   expect(await taken.json()).toMatchObject({ code: "USERNAME_TAKEN" });
 
-  const wrongPassword = await postAuth("/sign-in/email", { ...credentials, password: "incorrect-password" });
-  expect(wrongPassword.status).toBe(401);
+  const usernameCredentials = { username: registration.username.toUpperCase(), password: credentials.password };
+  for (const [method, body] of [["email", credentials], ["username", usernameCredentials]] as const) {
+    const wrongPassword = await postAuth(`/sign-in/${method}`, { ...body, password: "incorrect-password" });
+    expect(wrongPassword.status).toBe(401);
 
-  const signIn = await postAuth("/sign-in/email", credentials);
-  expect(signIn.status).toBe(200);
-  expect(await signIn.json()).toMatchObject({ user: { id: user.id } });
-  const signedInCookie = sessionCookie(signIn);
-  const signOut = await postAuth("/sign-out", {}, signedInCookie);
-  expect(signOut.status).toBe(200);
-  expect(await (await getSession(signedInCookie)).json()).toBeNull();
+    const signIn = await postAuth(`/sign-in/${method}`, body);
+    expect(signIn.status).toBe(200);
+    expect(await signIn.json()).toMatchObject({ user: { id: user.id, username: "alex_42" } });
+    const signedInCookie = sessionCookie(signIn);
+    expect(await (await getSession(signedInCookie)).json()).toMatchObject({ user: { id: user.id } });
+    const signOut = await postAuth("/sign-out", {}, signedInCookie);
+    expect(signOut.status).toBe(200);
+    expect(await (await getSession(signedInCookie)).json()).toBeNull();
+  }
 });
 
 test("generates distinct ASCII usernames from Google profile names", () => {

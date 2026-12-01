@@ -2,8 +2,11 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { betterAuth } from "better-auth/minimal";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { username } from "better-auth/plugins/username";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
-import { isValidPublicName, isValidUsername, publicNameError, usernameFormatError, usernameTakenError } from "@/lib/registration";
+import {
+  isValidPublicName, isValidUsername, maxUsernameLength, publicNameError, usernameFormatError, usernameTakenError,
+} from "@/lib/registration";
 import { getMongoClient } from "@/server/db/mongodb";
 import { getAuthEnv, getDatabaseEnv, getGoogleAuthEnv } from "@/server/env";
 import { mailConfigured, sendTransactionalMail } from "@/server/dashboard/mail";
@@ -20,11 +23,20 @@ async function createAuth() {
     { unique: true, partialFilterExpression: { username: { $gte: "" } } },
   );
 
+  const { id, endpoints: { signInUsername }, $ERROR_CODES } = username({
+    displayUsername: false,
+    minUsernameLength: 1,
+    maxUsernameLength,
+    usernameValidator: isValidUsername,
+  });
+
   return betterAuth({
     appName: "Taplify",
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: mongodbAdapter(db, { client }),
+    // Taplify's registration hooks manage the username field and its index.
+    plugins: [{ id, endpoints: { signInUsername }, $ERROR_CODES }],
     advanced: process.env.VERCEL === "1" ? { ipAddress: { ipAddressHeaders: ["x-vercel-forwarded-for"] } } : undefined,
     socialProviders: google ? {
       google: { clientId: google.GOOGLE_CLIENT_ID, clientSecret: google.GOOGLE_CLIENT_SECRET },

@@ -45,7 +45,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 
 To enable Google authentication, create a Google OAuth **Web application** client. Register `http://localhost:3000` as an authorized JavaScript origin and `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI. Add the equivalent production origin and callback for a stable deployment domain. Set `BETTER_AUTH_URL` to that same origin. See the [Better Auth Google guide](https://better-auth.com/docs/authentication/google).
 
-Users can sign in at `/sign-in` and register at `/sign-up`. Email registration asks for a public name and a unique username and starts a session immediately. Google can create an account from either page. For new Google accounts, Taplify uses the Google profile name as the public name and generates a username from its transliteration.
+Users can sign in with an email address or username and password at `/sign-in`. Email registration at `/sign-up` asks for a public name and a unique username and starts a session immediately. Google can create an account from either page. For new Google accounts, Taplify uses the Google profile name as the public name and generates a username from its transliteration.
 
 Better Auth owns accounts, users, verification records, and sessions through its [MongoDB adapter](https://better-auth.com/docs/adapters/mongo). There is no Typegoose User model. The auth adapter receives the MongoClient to enable transactions. Use Atlas or a local replica set to exercise account creation.
 

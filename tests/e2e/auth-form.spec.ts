@@ -43,7 +43,7 @@ test("reveals passwords only while held and validates registration before sendin
   await username.fill("alex-42");
   await createAccount.click();
   await expect(username).toBeFocused();
-  await expect(username).toHaveAttribute("aria-invalid", "true");
+  await expect(username).toHaveAccessibleDescription("Use 1 to 32 Latin letters, digits, or underscores.");
   expect(signUpRequests).toBe(0);
   await username.fill("alex_42");
 
@@ -79,4 +79,30 @@ test("reveals passwords only while held and validates registration before sendin
     email: "alex@example.com", name: "Alex Méndez", username: "alex_42", password: "example-password",
   });
   await expect(form.getByRole("alert")).toHaveText("Unable to create your account. Please try again.");
+});
+
+test("signs in with either an email address or a username from the same field", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/auth/sign-in/*", async (route) => {
+    const code = route.request().url().endsWith("/email") ? "INVALID_EMAIL_OR_PASSWORD" : "INVALID_USERNAME_OR_PASSWORD";
+    await route.fulfill({ status: 401, json: { code } });
+  });
+
+  await page.goto("/sign-in");
+  const form = page.getByRole("main");
+  const signIn = form.getByRole("button", { name: "Sign in", exact: true });
+  test.skip(!process.env.BETTER_AUTH_SECRET && await signIn.isDisabled(), "Requires configured authentication.");
+  await page.getByRole("button", { name: "Reject optional" }).click();
+
+  const login = form.getByLabel("Email or username", { exact: true });
+  await form.getByLabel("Password", { exact: true }).fill("example-password");
+  for (const [method, identifier] of [["email", "alex@example.com"], ["username", "Alex_42"]]) {
+    await login.fill(identifier);
+    const [submitted] = await Promise.all([
+      page.waitForRequest(`**/api/auth/sign-in/${method}`),
+      signIn.click(),
+    ]);
+    expect(submitted.postDataJSON()).toEqual({ [method]: identifier, password: "example-password" });
+    await expect(form.getByRole("alert")).toHaveText("The email, username, or password is incorrect.");
+  }
 });

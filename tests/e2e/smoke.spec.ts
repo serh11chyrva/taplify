@@ -115,7 +115,7 @@ test("opens the landing page and authentication screens", async ({ page }) => {
   }
 });
 
-test("shows the email forms and account terms on mobile", async ({ page }) => {
+test("shows the password forms and account terms on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/login?error=access_denied");
@@ -126,17 +126,17 @@ test("shows the email forms and account terms on mobile", async ({ page }) => {
   const signIn = main.getByRole("region", { name: "Sign in" });
   const logo = main.getByRole("link", { name: "Taplify", exact: true });
   const back = main.getByRole("link", { name: "Back to Taplify" });
-  const email = main.getByLabel("Email", { exact: true });
+  const login = main.getByLabel("Email or username", { exact: true });
   const password = main.getByLabel("Password", { exact: true });
   const confirmation = main.getByLabel("Confirm password", { exact: true });
   const google = main.getByRole("button", { name: "Continue with Google" });
   const googleIcon = google.locator("svg");
   await expect(logo.locator("svg")).toBeVisible();
   await expect(logo.locator("svg path")).toHaveCSS("shape-rendering", /geometricprecision/i);
-  await expect(email).toHaveAttribute("type", "email");
-  await expect(email).toHaveAttribute("placeholder", "you@example.com");
+  await expect(login).toHaveAttribute("type", "text");
+  await expect(login).toHaveAttribute("autocomplete", "username");
   await expect(password).toHaveAttribute("type", "password");
-  await expect(password).toHaveAttribute("placeholder", "••••••••");
+  await expect(password).toHaveAttribute("placeholder", "•".repeat(12));
   await expect(password).toHaveAttribute("autocomplete", "current-password");
   await expect(confirmation).toHaveCount(0);
   await expect(main.getByRole("button", { name: "Hold to show password", exact: true })).toBeVisible();
@@ -174,10 +174,14 @@ test("shows the email forms and account terms on mobile", async ({ page }) => {
   await main.getByRole("link", { name: "Sign up", exact: true }).click();
   await expect(page).toHaveURL("/sign-up");
   await expect(main.getByRole("heading", { name: "Create an account", level: 1 })).toBeVisible();
+  await expect(main.getByLabel("Public name", { exact: true })).toHaveAttribute("placeholder", "Alex Morgan");
+  await expect(main.getByLabel("Username", { exact: true })).toHaveAttribute("placeholder", "alex_42");
+  await expect(main.getByText("Use 1 to 32 Latin letters, digits, or underscores.", { exact: true })).toHaveCount(0);
   await expect(password).toHaveAttribute("autocomplete", "new-password");
+  await expect(password).toHaveAttribute("placeholder", "•".repeat(12));
   await expect(main.getByText(/Use 8 to 128 characters/)).toHaveCount(0);
   await expect(confirmation).toHaveAttribute("autocomplete", "new-password");
-  await expect(confirmation).toHaveAttribute("placeholder", "••••••••");
+  await expect(confirmation).toHaveAttribute("placeholder", "•".repeat(12));
   await expect(confirmation).toHaveAttribute("required", "");
   await expect(main.getByRole("button", { name: "Hold to show passwords", exact: true })).toHaveCount(2);
   await expect(main.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms-of-service");
