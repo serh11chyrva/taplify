@@ -6,11 +6,16 @@ import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type Po
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { authDestination } from "@/lib/dashboard-destination";
+import {
+  isValidPublicName, isValidUsername, maxPublicNameLength, maxUsernameLength,
+  publicNameError, usernameFormatError, usernameTakenError,
+} from "@/lib/registration";
 import styles from "./auth.module.css";
 
 type AuthMethod = "email" | "google";
 type PasswordName = "password" | "confirmPassword";
-type AuthError = { method: AuthMethod; message: string; field?: PasswordName };
+type AuthField = "name" | "username" | PasswordName;
+type AuthError = { method: AuthMethod; message: string; field?: AuthField };
 
 const googleError = "Unable to continue with Google. Please try again.";
 const connectionError = "Unable to connect. Please try again.";
@@ -18,20 +23,26 @@ const minPasswordLength = 8;
 const maxPasswordLength = 128;
 const passwordLengthError = `Use ${minPasswordLength} to ${maxPasswordLength} characters for your password.`;
 
-function emailErrorMessage(signUp: boolean, error?: { code?: string; status: number }) {
-  if (error?.status === 429) return "Too many attempts. Please wait and try again.";
+function emailErrorDetails(signUp: boolean, error?: { code?: string; status: number }): Omit<AuthError, "method"> {
+  if (error?.status === 429) return { message: "Too many attempts. Please wait and try again." };
   switch (error?.code) {
+    case "INVALID_PUBLIC_NAME":
+      return { field: "name", message: publicNameError };
+    case "INVALID_USERNAME":
+      return { field: "username", message: usernameFormatError };
+    case "USERNAME_TAKEN":
+      return { field: "username", message: usernameTakenError };
     case "INVALID_EMAIL":
-      return "Enter a valid email address.";
+      return { message: "Enter a valid email address." };
     case "INVALID_EMAIL_OR_PASSWORD":
-      return "The email or password is incorrect.";
+      return { message: "The email or password is incorrect." };
     case "PASSWORD_TOO_SHORT":
     case "PASSWORD_TOO_LONG":
-      return passwordLengthError;
+      return { message: passwordLengthError };
     case "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL":
-      return "Try signing in or use a different email address.";
+      return { message: "Try signing in or use a different email address." };
     default:
-      return signUp ? "Unable to create your account. Please try again." : "Unable to sign in. Please try again.";
+      return { message: signUp ? "Unable to create your account. Please try again." : "Unable to sign in. Please try again." };
   }
 }
 
@@ -134,6 +145,8 @@ export function AuthForm({ signUp, emailEnabled, googleEnabled, googleCallbackFa
 }) {
   const id = useId();
   const termsId = `${id}-terms`;
+  const publicNameId = `${id}-name`;
+  const usernameId = `${id}-username`;
   const passwordId = `${id}-password`;
   const confirmationId = `${id}-confirm-password`;
   const [pending, setPending] = useState<AuthMethod>();
@@ -141,6 +154,8 @@ export function AuthForm({ signUp, emailEnabled, googleEnabled, googleCallbackFa
   const [error, setError] = useState<AuthError | undefined>(
     googleCallbackFailed ? { method: "google", message: googleError } : undefined,
   );
+  const nameError = error?.field === "name" ? error.message : undefined;
+  const usernameError = error?.field === "username" ? error.message : undefined;
   const emailAction = signUp ? "Create account" : "Sign in";
   const emailPending = signUp ? "Creating account…" : "Signing in…";
 
@@ -162,8 +177,8 @@ export function AuthForm({ signUp, emailEnabled, googleEnabled, googleCallbackFa
     }
   }
 
-  function clearPasswordError(field: PasswordName) {
-    if (error?.field && (field === "password" || error.field === "confirmPassword")) setError(undefined);
+  function clearFieldError(field: AuthField) {
+    if (error?.field === field || (field === "password" && error?.field === "confirmPassword")) setError(undefined);
   }
 
   const passwordFieldProps = {
@@ -171,7 +186,7 @@ export function AuthForm({ signUp, emailEnabled, googleEnabled, googleCallbackFa
     revealLabel: signUp ? "Hold to show passwords" : "Hold to show password",
     revealedInputIds: signUp ? `${passwordId} ${confirmationId}` : passwordId,
     onRevealChange: changePasswordVisibility,
-    onChange: clearPasswordError,
+    onChange: clearFieldError,
     disabled: !emailEnabled,
   };
 
@@ -180,8 +195,20 @@ export function AuthForm({ signUp, emailEnabled, googleEnabled, googleCallbackFa
     if (!emailEnabled || pending) return;
 
     const fields = new FormData(event.currentTarget);
+    const name = String(fields.get("name") ?? "").trim();
+    const username = String(fields.get("username") ?? "");
     const email = String(fields.get("email") ?? "").trim();
     const password = String(fields.get("password") ?? "");
+    if (signUp && !isValidPublicName(name)) {
+      setError({ method: "email", field: "name", message: publicNameError });
+      document.getElementById(publicNameId)?.focus();
+      return;
+    }
+    if (signUp && !isValidUsername(username)) {
+      setError({ method: "email", field: "username", message: usernameFormatError });
+      document.getElementById(usernameId)?.focus();
+      return;
+    }
     if (signUp && (password.length < minPasswordLength || password.length > maxPasswordLength)) {
       setError({ method: "email", field: "password", message: passwordLengthError });
       document.getElementById(passwordId)?.focus();
@@ -197,14 +224,14 @@ export function AuthForm({ signUp, emailEnabled, googleEnabled, googleCallbackFa
 
     try {
       const result = signUp
-        ? await authClient.signUp.email({ email, password, name: email.slice(0, email.lastIndexOf("@")) })
+        ? await authClient.signUp.email({ email, password, name, username })
         : await authClient.signIn.email({ email, password });
 
       if (result.data?.token) {
         window.location.replace(destination);
         return;
       }
-      setError({ method: "email", message: emailErrorMessage(signUp, result.error ?? undefined) });
+      setError({ method: "email", ...emailErrorDetails(signUp, result.error ?? undefined) });
     } catch {
       setError({ method: "email", message: connectionError });
     }
@@ -233,6 +260,44 @@ export function AuthForm({ signUp, emailEnabled, googleEnabled, googleCallbackFa
   return (
     <>
       <form className={styles.method} method="post" onSubmit={submitEmail}>
+        {signUp && (
+          <>
+            <div className={styles.field}>
+              <label htmlFor={publicNameId}>Public name</label>
+              <input
+                id={publicNameId}
+                name="name"
+                autoComplete="nickname"
+                maxLength={maxPublicNameLength}
+                aria-describedby={nameError ? `${publicNameId}-error` : undefined}
+                aria-invalid={nameError ? true : undefined}
+                required
+                disabled={!emailEnabled}
+                onChange={() => clearFieldError("name")}
+              />
+              {nameError && <p id={`${publicNameId}-error`} role="alert" className={styles.error}>{nameError}</p>}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor={usernameId}>Username</label>
+              <input
+                id={usernameId}
+                name="username"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={maxUsernameLength}
+                aria-describedby={`${usernameId}-hint`}
+                aria-invalid={usernameError ? true : undefined}
+                required
+                disabled={!emailEnabled}
+                onChange={() => clearFieldError("username")}
+              />
+              <p id={`${usernameId}-hint`} role={usernameError ? "alert" : undefined} className={usernameError ? styles.error : styles.note}>
+                {usernameError ?? usernameFormatError}
+              </p>
+            </div>
+          </>
+        )}
         <div className={styles.field}>
           <label htmlFor={`${id}-email`}>Email</label>
           <input id={`${id}-email`} name="email" type="email" placeholder="you@example.com" autoComplete="username" required disabled={!emailEnabled} />

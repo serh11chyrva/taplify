@@ -1711,6 +1711,11 @@
       "license": "MIT"
     },
     {
+      "name": "any-ascii",
+      "version": "0.3.3",
+      "license": "ISC"
+    },
+    {
       "name": "argparse",
       "version": "2.0.1",
       "license": "Python-2.0"

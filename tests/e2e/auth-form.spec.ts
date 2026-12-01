@@ -16,12 +16,15 @@ test("reveals passwords only while held and validates registration before sendin
 
   const password = form.getByLabel("Password", { exact: true });
   const confirmation = form.getByLabel("Confirm password", { exact: true });
+  const username = form.getByLabel("Username", { exact: true });
   const reveal = form.getByRole("button", { name: "Hold to show passwords", exact: true });
   const google = form.getByRole("button", { name: "Continue with Google" });
   if (process.env.GOOGLE_CLIENT_ID || await google.isEnabled()) {
     await expect(google).toBeEnabled();
     await expect(google).toHaveCSS("cursor", "pointer");
   }
+  await form.getByLabel("Public name", { exact: true }).fill("  Alex Méndez  ");
+  await username.fill("alex_42");
   await form.getByLabel("Email", { exact: true }).fill("alex@example.com");
   await password.fill("example-password");
   await confirmation.fill("example-password");
@@ -35,6 +38,13 @@ test("reveals passwords only while held and validates registration before sendin
   await page.mouse.up();
   await expect(password).toHaveAttribute("type", "password");
   await expect(confirmation).toHaveAttribute("type", "password");
+
+  await username.fill("alex-42");
+  await createAccount.click();
+  await expect(username).toBeFocused();
+  await expect(username).toHaveAttribute("aria-invalid", "true");
+  expect(signUpRequests).toBe(0);
+  await username.fill("alex_42");
 
   await reveal.last().focus();
   await page.keyboard.down("Space");
@@ -64,6 +74,8 @@ test("reveals passwords only while held and validates registration before sendin
   await expect(form.getByRole("alert")).toHaveCount(0);
   const submitted = page.waitForRequest("**/api/auth/sign-up/email");
   await createAccount.click();
-  expect((await submitted).postDataJSON()).toEqual({ email: "alex@example.com", name: "alex", password: "example-password" });
+  expect((await submitted).postDataJSON()).toEqual({
+    email: "alex@example.com", name: "Alex Méndez", username: "alex_42", password: "example-password",
+  });
   await expect(form.getByRole("alert")).toHaveText("Unable to create your account. Please try again.");
 });

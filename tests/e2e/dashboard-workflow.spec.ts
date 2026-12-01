@@ -14,7 +14,7 @@ async function register(context: BrowserContext) {
   const email = `dashboard-${id}@example.test`;
   const signUp = () => context.request.post(`${origin}/api/auth/sign-up/email`, {
     headers: { origin },
-    data: { email, password, name: "Dashboard QA" },
+    data: { email, password, name: "Dashboard QA", username: id.replaceAll("-", "") },
   });
   let response = await signUp();
   for (let attempt = 0; response.status() === 429 && attempt < 3; attempt += 1) {

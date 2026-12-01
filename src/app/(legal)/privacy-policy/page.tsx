@@ -13,15 +13,15 @@ export default function PrivacyPolicyPage() {
   return (
     <>
       <h1>Privacy Policy</h1>
-      <p className={styles.updated}>Last updated <time dateTime="2026-11-28">November 28, 2026</time></p>
+      <p className={styles.updated}>Last updated <time dateTime="2026-12-01">December 1, 2026</time></p>
       <p>This policy explains how the Taplify demo handles personal data when you visit, sign in, or contact us.</p>
 
       <section>
         <h2>Email and password</h2>
         <p>
           When you register with an email address and password, Taplify uses your email address to
-          identify your account and the part before @ as your account name. Taplify stores these
-          details and a password hash in MongoDB to verify future sign-ins.
+          identify your account. Taplify stores your email address, chosen username, and public name in
+          MongoDB, along with a password hash to verify future sign-ins.
         </p>
       </section>
 
@@ -30,8 +30,9 @@ export default function PrivacyPolicyPage() {
         <p>
           When you sign in with Google, Taplify receives your Google account identifier, name,
           email address and verification status, and a profile picture when provided. Taplify
-          uses these details to create and identify your account and sign you in. Account records
-          and the sign-in tokens Google returns are stored in MongoDB.
+          uses these details to create and identify your account and sign you in. When you create an
+          account with Google, Taplify uses your Google profile name as your public name and generates
+          a username from it. Account records and the sign-in tokens Google returns are stored in MongoDB.
         </p>
       </section>
 
