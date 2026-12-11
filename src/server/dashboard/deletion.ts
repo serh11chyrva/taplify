@@ -46,6 +46,7 @@ export async function beginDeleteAccount(headers: Headers) {
   const owned = await db.collection("organization_memberships").find({ userId: current.user.id, role: "owner" }).toArray();
   const teams = await db.collection<Document & { _id: string }>("organizations").find({ _id: { $in: owned.map((item) => String(item.organizationId)) }, personalOwnerId: { $exists: false } }).toArray();
   if (teams.length) throw new DashboardError(409, "OWNED_TEAMS", "Transfer or delete your teams before deleting your account.");
+  await db.collection("account_deletion_intents").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
   const id = randomUUID();
   await db.collection<{ _id: string; userId: string; sessionId: string; createdAt: Date; expiresAt: Date }>("account_deletion_intents").insertOne({ _id: id, userId: current.user.id, sessionId: current.session.id, createdAt: new Date(), expiresAt: new Date(Date.now() + 600000) });
   return id;
@@ -80,6 +81,8 @@ export async function deleteAccount(headers: Headers, intentId: string, raw: unk
         await db.collection<Job>("deletion_jobs").updateOne({ _id: "account:" + current.user.id }, { $setOnInsert: { actorId: current.user.id, organizationId: personal?._id ?? "", pageIds: [], kind: "account", createdAt: new Date() } }, { upsert: true, session: transaction });
       });
     } finally { await transaction.endSession(); }
+    try { await context.internalAdapter.deleteUserSessions(current.user.id); }
+    catch { console.error(JSON.stringify({ event: "account_session_cleanup_pending" })); }
     return { accepted: true };
   });
 }

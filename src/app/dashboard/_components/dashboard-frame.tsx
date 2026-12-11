@@ -3,9 +3,11 @@
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartNoAxesColumnIncreasing, ChevronRight, CircleUserRound, Files, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Settings2, X } from "lucide-react";
+import { ChartNoAxesColumnIncreasing, ChevronRight, CircleUserRound, Files, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Ellipsis, ChevronDown, Check, X } from "lucide-react";
 import { TaplifyIcon } from "@/app/_landing/taplify-icon";
 import { Button } from "@/components/ui/button";
+import { Popup } from "./popup";
+import { CreateOrganization } from "./create-organization";
 import { SignOut } from "@/components/auth/sign-out";
 import { CookieFooter } from "@/components/cookies/cookie-footer";
 import { organizationApiPath, organizationPath, type OrganizationSummary } from "@/lib/dashboard/organizations";
@@ -31,7 +33,7 @@ export function DashboardFrame({ organization, organizations, account, projects,
   const home = organizationPath(organization.id);
   const pageId = pathname.startsWith(`${home}/pages/`) ? pathname.split("/")[4] : undefined;
   const page = projects.find((item) => item.id === pageId);
-  const current = page?.name ?? (pathname.endsWith("/settings") ? "Settings" :
+  const current = page?.name ?? (pathname.endsWith("/account") ? "Account settings" : pathname.endsWith("/settings") ? "Settings" :
     pathname.endsWith("/analytics") ? "Analytics" : pathname.endsWith("/new") ? "New page" : "Dashboard");
 
   async function switchOrganization(nextId: string) {
@@ -79,30 +81,14 @@ export function DashboardFrame({ organization, organizations, account, projects,
           </nav>
         )}
         <div className="mt-auto grid gap-2 border-t pt-3">
-          <Link href={`${home}/settings`} title={compact ? "Organization settings" : undefined} className="dashboard-nav-link"
-            aria-current={pathname === `${home}/settings` ? "page" : undefined} onClick={() => mobileMenu.current?.close()}>
-            <Settings2 size={16} aria-hidden="true" /><span className={compact ? "sr-only" : ""}>Organization settings</span>
-          </Link>
-          {!compact && (
-            <label className="grid gap-1 rounded-lg border bg-surface p-2 text-xs text-muted-foreground">
-              Organization
-              <select className="w-full rounded bg-surface text-sm font-semibold text-foreground" value={organization.id}
-                disabled={switching} onChange={(event) => void switchOrganization(event.target.value)}>
-                {organizations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
-          )}
-          {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-          <details className="group rounded-lg border bg-surface">
-            <summary className="flex cursor-pointer list-none items-center gap-2 p-2 text-sm font-medium" title={compact ? "Account" : undefined}>
-              <CircleUserRound size={17} className="shrink-0" aria-hidden="true" />
-              <span className={compact ? "sr-only" : "truncate"}>{account.name || "Account"}</span>
-            </summary>
-            <div className={cn("p-2", compact && "absolute z-10 ml-9 min-w-36 rounded-lg border bg-surface shadow-xl")}>
-              <p className="mb-2 truncate text-xs text-muted-foreground">{account.email}</p>
-              <SignOut />
-            </div>
-          </details>
+          <div className="flex min-w-0 items-center gap-2">
+            {!compact && <><CircleUserRound size={17} aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{account.name || "Account"}</span></>}
+            <Popup label="Account menu" className="dashboard-nav-link shrink-0" trigger={<Ellipsis size={18} aria-hidden="true" />}>
+              <p className="truncate px-2 py-2 text-xs text-muted-foreground">{account.email}</p>
+              <Link className="dashboard-nav-link" href={`${home}/account`} onClick={() => mobileMenu.current?.close()}>Account settings</Link>
+              <div className="border-t p-2"><SignOut /></div>
+            </Popup>
+          </div>
         </div>
       </div>
     );
@@ -131,12 +117,16 @@ export function DashboardFrame({ organization, organizations, account, projects,
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed(!collapsed)}>
             {collapsed ? <PanelLeftOpen size={15} aria-hidden="true" /> : <PanelLeftClose size={15} aria-hidden="true" />}
           </Button>
-          <Link href={home} className="min-w-0 truncate text-sm text-muted-foreground">{organization.name}</Link>
+          <Popup label="Select organization" className="flex min-w-0 items-center gap-2 text-sm" trigger={<><span className="truncate">{organization.name}</span><ChevronDown size={14} className="shrink-0" aria-hidden="true" /></>}>
+            <div className="max-h-64 overflow-auto">{organizations.map((item) => <button key={item.id} type="button" disabled={switching} className="dashboard-nav-link w-full" aria-current={item.id === organization.id ? "true" : undefined} onClick={() => void switchOrganization(item.id)}><span className="min-w-0 flex-1 truncate text-left">{item.name}</span>{item.id === organization.id && <Check size={14} aria-hidden="true" />}</button>)}</div>
+            <div className="mt-2 border-t pt-2"><Link className="dashboard-nav-link" href={`${home}/settings`}>Organization settings</Link><CreateOrganization /></div>
+          </Popup>
           <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
             {page && <Files size={14} aria-hidden="true" className="shrink-0" />}<span className="truncate">{current}</span>
           </span>
         </header>
+        {error && <p role="alert" className="px-4 py-2 text-sm text-danger">{error}</p>}
         <main id="dashboard-content" className="mx-auto min-h-[70vh] max-w-7xl px-4 py-8 lg:px-9 lg:py-10">{children}</main>
         <CookieFooter className="mx-4 border-t py-4 text-muted-foreground lg:mx-9" />
       </div>

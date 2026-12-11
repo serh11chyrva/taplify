@@ -1,3 +1,4 @@
+import { OrganizationActions } from "@/app/dashboard/_components/organization-actions";
 import { WorkspaceSettings } from "../../../_components/workspace-settings";
 import { InvitationSettings } from "@/app/dashboard/_components/invitation-settings";
 import { MemberSettings } from "@/app/dashboard/_components/member-settings";
@@ -26,6 +27,7 @@ export default async function OrganizationSettings({ params }: { params: Promise
             invitations={invitations} canSend={canSendInvitations} />
         )}
         {members && (canSendInvitations || members.length > 1) && <MemberSettings key={`members-${organization.id}`} organizationId={organization.id} members={members} />}
+        <OrganizationActions organization={organization} members={members ?? []} />
       </div>
     </section>
   );

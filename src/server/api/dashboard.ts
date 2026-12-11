@@ -117,7 +117,11 @@ dashboardApi.get("/:organizationId/pages", async (c) => c.json(await listPages(
 dashboardApi.post("/:organizationId/pages", async (c) => c.json(await createDraft(
   c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw),
 ), 201));
-dashboardApi.post("/:organizationId/pages/delete-all", async (c) => { const result = await deleteWorkspace(c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw), true); after(async () => { await runDeletionJobs(); }); return c.json(result, 202); });
+dashboardApi.post("/:organizationId/pages/delete-all", async (c) => {
+  const result = await deleteWorkspace(c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw), true);
+  after(async () => { await runDeletionJobs(); });
+  return c.json(result, 202);
+});
 
 dashboardApi.get("/:organizationId/pages/:pageId", async (c) => c.json(await readDraft(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"),
@@ -166,4 +170,8 @@ dashboardApi.delete("/:organizationId/pages/:pageId/leads/:leadId", async (c) =>
 )));
 
 dashboardApi.post("/:organizationId/transfer", async (c) => c.json(await transferOwnership(c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw))));
-dashboardApi.post("/:organizationId/delete", async (c) => { const result = await deleteWorkspace(c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw), false); after(async () => { await runDeletionJobs(); }); return c.json(result, 202); });
+dashboardApi.post("/:organizationId/delete", async (c) => {
+  const result = await deleteWorkspace(c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw), false);
+  after(async () => { await runDeletionJobs(); });
+  return c.json(result, 202);
+});

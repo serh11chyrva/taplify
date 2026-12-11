@@ -82,3 +82,5 @@
 @media (min-width: 64rem) {
   .dashboard-drawer { display: none !important; }
 }
+
+.dashboard-popup { position: fixed; inset: auto; margin: 0; width: min(17rem, calc(100vw - 1rem)); max-height: min(70dvh, 32rem); overflow: auto; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); color: var(--foreground); box-shadow: 0 12px 36px #0008; }

@@ -151,3 +151,7 @@ The Dashboard workflow in CI runs against an isolated MongoDB replica set. It co
 Import this repository into a single Vercel project with the **Next.js** preset, Node.js **24.x**, install command `pnpm install --frozen-lockfile`, and build command `pnpm build`. Add the environment variables above to the appropriate environments, configure Atlas network access, and connect a private Blob store. All database/API code uses the Node.js runtime.
 
 After deployment, check `/api/health`, email registration and sign-in, Google sign-in if configured, sign-out, the dashboard redirect, Atlas connectivity, and index creation. Use Vercel request/function logs for diagnostics while keeping form answers and secrets out of logs.
+
+### Deletion cleanup
+
+Account and organization deletion closes access immediately and records pending cleanup in MongoDB. The API starts cleanup after responding. The daily Vercel cron at `/api/internal/deletion-cleanup` retries incomplete operations, including private Blob deletion. Configure a random `CRON_SECRET` in the deployment environment. Outside Vercel, invoke the same endpoint daily with `Authorization: Bearer <CRON_SECRET>`. Pending cleanup survives a failed request or restart.

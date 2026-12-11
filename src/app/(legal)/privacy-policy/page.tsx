@@ -103,7 +103,7 @@ export default function PrivacyPolicyPage() {
           address and the contents of your message to respond and handle your request.
         </p>
         <p>
-          Email <ContactEmail /> for privacy questions or to request deletion of your account or
+          You can permanently delete your account in Account settings after confirming your sign-in. Transfer or delete any teams you own first. Email <ContactEmail /> for privacy questions or help with
           other personal data held by Taplify. Include the email address associated with your account,
           if applicable, and enough detail to identify the data.
         </p>
