@@ -31,6 +31,8 @@ async function register(context: BrowserContext) {
 
 test("creates, publishes, archives, and restores a page", async ({ context, browser }) => {
   const { page, organizationId } = await register(context);
+  await page.goto(`${origin}/`);
+  await expect(page).toHaveURL(`${origin}/dashboard/${organizationId}`);
   await expect(page.getByRole("heading", { name: "No pages yet" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 780 });
   await page.getByRole("button", { name: "Open navigation" }).click();

@@ -1,7 +1,12 @@
+import { getSessionCookie } from "better-auth/cookies";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { dashboardPath } from "@/lib/dashboard-destination";
 import { getSiteMessages } from "@/lib/i18n/messages";
+import { getSession } from "@/server/services/session";
 import { getSitePreferences } from "@/server/site-preferences";
 import { HeroDither } from "./_landing/hero-dither";
 import { LandingFooter } from "./_landing/landing-footer";
@@ -19,6 +24,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
+  const requestHeaders = await headers();
+  if (getSessionCookie(requestHeaders) && await getSession(requestHeaders)) {
+    redirect(dashboardPath);
+  }
+
   const { locale } = await getSitePreferences();
   const { landing, footer, cookies } = getSiteMessages(locale);
   const { mainNavigation, products, pricing, signIn, signUp } = landing;
