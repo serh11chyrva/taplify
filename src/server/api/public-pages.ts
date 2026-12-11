@@ -4,7 +4,8 @@ import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { pageAnalyticsCookie, pageAnalyticsDeclineCookie, pageAnalyticsSeconds } from "@/lib/dashboard/analytics-consent";
-import { publishedImage } from "@/server/dashboard/publication";
+import { withLifecycleLock } from "@/server/dashboard/lifecycle";
+import { publishedPage, publishedImage } from "@/server/dashboard/publication";
 import { acceptSubmission, liveForm } from "@/server/dashboard/submissions";
 import { DashboardError, missingResource, validate } from "@/server/dashboard/errors";
 import { consentedBrowser, createAnalyticsCookie } from "@/server/dashboard/analytics-consent";
@@ -13,6 +14,13 @@ import { getPageAnalyticsSecret } from "@/server/env";
 import { checkWriteOrigin, jsonBody } from "./dashboard";
 
 export const publicPagesApi = new Hono().basePath("/public/pages");
+
+publicPagesApi.use("/:slug/*", async (c, next) => {
+  if (c.req.method !== "POST") { await next(); return; }
+  const page = await publishedPage(c.req.param("slug") ?? "");
+  if (!page) throw missingResource();
+  await withLifecycleLock("organization:" + page.organizationId, async () => { await next(); });
+});
 
 publicPagesApi.post("/consent", bodyLimit({ maxSize: 512 }), async (c) => {
   checkWriteOrigin(c.req.raw);

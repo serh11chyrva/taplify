@@ -9,6 +9,7 @@ import { getHealth } from "@/server/services/health";
 import { DashboardError } from "@/server/dashboard/errors";
 import { dashboardApi } from "./dashboard";
 import { publicPagesApi } from "./public-pages";
+import { accountApi } from "./account";
 import { invitationApi } from "./invitation-recipient";
 
 export const app = new Hono().basePath("/api");
@@ -23,6 +24,7 @@ app.on(["GET", "POST"], "/auth/*", async (c) => {
   const auth = await getAuth();
   return auth.handler(c.req.raw);
 });
+app.route("/", accountApi);
 app.route("/", dashboardApi);
 app.route("/", publicPagesApi);
 app.route("/", invitationApi);

@@ -1,4 +1,8 @@
 import "server-only";
+import { after } from "next/server";
+import { withLifecycleLock, accountDeleted } from "@/server/dashboard/lifecycle";
+import { transferOwnership } from "@/server/dashboard/ownership";
+import { deleteWorkspace, runDeletionJobs } from "@/server/dashboard/deletion";
 import { Hono, type Context, type Env } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { setCookie } from "hono/cookie";
@@ -49,7 +53,13 @@ dashboardApi.use("*", async (c, next) => {
   const session = await getSession(c.req.raw.headers);
   if (!session) throw new DashboardError(401, "UNAUTHENTICATED", "Sign in to continue.");
   c.set("userId", session.user.id);
-  await next();
+  if (c.req.method === "GET" || c.req.method === "HEAD") { await next(); return; }
+  await withLifecycleLock("user:" + session.user.id, async () => {
+    if (await accountDeleted(session.user.id)) throw new DashboardError(401, "UNAUTHENTICATED", "Sign in to continue.");
+    const organizationId = c.req.path.split("/")[3];
+    if (organizationId) await withLifecycleLock("organization:" + organizationId, async () => { await next(); });
+    else await next();
+  });
 });
 dashboardApi.use("*", bodyLimit({ maxSize: 2 * 1024 * 1024 + 65536, onError: () => {
   throw new DashboardError(422, "REQUEST_TOO_LARGE", "The request is too large.");
@@ -107,6 +117,8 @@ dashboardApi.get("/:organizationId/pages", async (c) => c.json(await listPages(
 dashboardApi.post("/:organizationId/pages", async (c) => c.json(await createDraft(
   c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw),
 ), 201));
+dashboardApi.post("/:organizationId/pages/delete-all", async (c) => { const result = await deleteWorkspace(c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw), true); after(async () => { await runDeletionJobs(); }); return c.json(result, 202); });
+
 dashboardApi.get("/:organizationId/pages/:pageId", async (c) => c.json(await readDraft(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"),
 )));
@@ -152,3 +164,6 @@ dashboardApi.patch("/:organizationId/pages/:pageId/leads/:leadId", async (c) => 
 dashboardApi.delete("/:organizationId/pages/:pageId/leads/:leadId", async (c) => c.json(await removeLead(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), c.req.param("leadId"),
 )));
+
+dashboardApi.post("/:organizationId/transfer", async (c) => c.json(await transferOwnership(c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw))));
+dashboardApi.post("/:organizationId/delete", async (c) => { const result = await deleteWorkspace(c.get("userId"), c.req.param("organizationId"), await jsonBody(c.req.raw), false); after(async () => { await runDeletionJobs(); }); return c.json(result, 202); });

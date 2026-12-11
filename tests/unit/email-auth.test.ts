@@ -3,6 +3,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { app } from "@/server/api/app";
 import { googleUsername } from "@/server/google-username";
 
+vi.mock("@/server/dashboard/lifecycle", () => ({ accountDeleted: async () => false }));
+
 vi.mock("@/server/db/mongodb", () => ({
   getMongoClient: async () => ({
     db: () => ({ collection: () => ({ createIndex: async () => "username_1" }) }),
@@ -63,7 +65,10 @@ test("registers by email and signs in by email or username without Google creden
   const cookie = sessionCookie(signUp);
   expect(await (await getSession(cookie)).json()).toMatchObject({ user: { id: user.id, username: "alex_42" } });
   const update = await postAuth("/update-user", { username: "different_name" }, cookie);
-  expect(update.status).toBe(400);
+  expect(update.status).toBe(200);
+  expect(await (await getSession(cookie)).json()).toMatchObject({ user: { username: "different_name" } });
+  const restoreUsername = await postAuth("/update-user", { username: "Alex_42" }, cookie);
+  expect(restoreUsername.status).toBe(200);
 
   const duplicate = await postAuth("/sign-up/email", { ...registration, email: credentials.email.toUpperCase() });
   expect(duplicate.status).toBe(422);

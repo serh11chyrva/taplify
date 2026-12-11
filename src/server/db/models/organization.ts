@@ -18,6 +18,9 @@ class Organization {
   @prop({ type: () => String })
   public personalOwnerId?: string;
 
+  @prop({ type: () => Boolean, default: false })
+  public deleting?: boolean;
+
   public createdAt!: Date;
 }
 

@@ -20,7 +20,7 @@ export async function listPages(userId: string, organizationId: string, filters:
   await requireOrganization(userId, organizationId);
   const size = 25;
   const query = {
-    organizationId,
+    organizationId, deleting: { $ne: true },
     archivedAt: filters.status === "archived" ? { $ne: null } : null,
     ...(filters.status === "published" ? { publishedAt: { $ne: null } } : {}),
     ...(filters.status === "draft" ? { publishedAt: null } : {}),
@@ -37,7 +37,7 @@ export async function listPages(userId: string, organizationId: string, filters:
 export async function requirePage(userId: string, organizationId: string, pageId: string, permission?: OrganizationPermission) {
   const organization = await requireOrganization(userId, organizationId, permission);
   if (!resourceId.safeParse(pageId).success) throw missingResource();
-  const page = await getPageModel().findOne({ _id: pageId, organizationId }).lean();
+  const page = await getPageModel().findOne({ _id: pageId, organizationId, deleting: { $ne: true } }).lean();
   if (!page) throw missingResource();
   return { page, organization };
 }
@@ -49,7 +49,7 @@ export async function pageSummary(userId: string, organizationId: string, pageId
 
 export async function sidebarPages(userId: string, organizationId: string) {
   await requireOrganization(userId, organizationId);
-  const pages = await getPageModel().find({ organizationId, archivedAt: null })
+  const pages = await getPageModel().find({ organizationId, archivedAt: null, deleting: { $ne: true } })
     .select("-draft -publishedDraft").sort({ updatedAt: -1, _id: 1 }).limit(15).lean();
   return pages.map(summarize);
 }

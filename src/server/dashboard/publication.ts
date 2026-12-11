@@ -7,6 +7,7 @@ import { connectMongoose } from "@/server/db/mongoose";
 import { databaseConfigured, publicSiteOrigin } from "@/server/env";
 import { DashboardError, isDuplicateKey, missingResource, validate } from "./errors";
 import { checkMediaReferences, mediaResponse } from "./media";
+import { lifecycleDb, accountDeleted } from "./lifecycle";
 import { requirePage } from "./pages";
 
 const slugSchema = z.string().trim().toLowerCase().min(1).max(64)
@@ -107,9 +108,11 @@ export async function publishedPage(slug: string) {
   const normalized = slugSchema.safeParse(slug);
   if (!normalized.success || slug !== normalized.data || !databaseConfigured()) return null;
   await connectMongoose();
-  const page = await getPageModel().findOne({ slug, publishedAt: { $type: "date" }, archivedAt: null })
+  const page = await getPageModel().findOne({ slug, deleting: { $ne: true }, publishedAt: { $type: "date" }, archivedAt: null })
     .select("_id organizationId publishedDraft publicationVersion publishedAt formVersion").lean();
   if (!page?.publishedDraft || !page.publishedAt) return null;
+  const organization = await (await lifecycleDb()).collection<{ _id: string; deleting?: boolean; personalOwnerId?: string }>("organizations").findOne({ _id: page.organizationId, deleting: { $ne: true } });
+  if (!organization || (organization.personalOwnerId && await accountDeleted(String(organization.personalOwnerId)))) return null;
   return {
     id: page._id, organizationId: page.organizationId, slug,
     draft: draftSchema.parse(page.publishedDraft), version: page.publicationVersion, publishedAt: page.publishedAt,

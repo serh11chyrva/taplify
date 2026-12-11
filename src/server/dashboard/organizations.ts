@@ -1,4 +1,5 @@
 import "server-only";
+import { withLifecycleLock, accountDeleted } from "./lifecycle";
 import { randomUUID } from "node:crypto";
 import { organizationCan, organizationInput, resourceId, type OrganizationPermission, type OrganizationSummary } from "@/lib/dashboard/organizations";
 import { connectMongoose } from "@/server/db/mongoose";
@@ -9,7 +10,7 @@ export async function requireOrganization(userId: string, organizationId: string
   if (!resourceId.safeParse(organizationId).success) throw missingResource();
   await connectMongoose();
   const [organization, member] = await Promise.all([
-    getOrganizationModel().findById(organizationId).lean(),
+    getOrganizationModel().findOne({ _id: organizationId, deleting: { $ne: true } }).lean(),
     getMembershipModel().findOne({ organizationId, userId }).lean(),
   ]);
   if (!organization || !member) throw missingResource();
@@ -40,7 +41,7 @@ export async function listOrganizations(userId: string): Promise<OrganizationSum
   await connectMongoose();
   const memberships = await getMembershipModel().find({ userId }).lean();
   const roles = new Map(memberships.map((member) => [member.organizationId, member.role]));
-  const organizations = await getOrganizationModel().find({ _id: { $in: [...roles.keys()] } }).sort({ name: 1 }).lean();
+  const organizations = await getOrganizationModel().find({ _id: { $in: [...roles.keys()] }, deleting: { $ne: true } }).sort({ name: 1 }).lean();
   return organizations.flatMap((organization) => {
     const role = roles.get(organization._id);
     return role ? [{ id: organization._id, name: organization.name, personal: Boolean(organization.personalOwnerId), role }] : [];
@@ -48,19 +49,22 @@ export async function listOrganizations(userId: string): Promise<OrganizationSum
 }
 
 export async function resolveOrganization(userId: string, selected?: string): Promise<string> {
-  const organizations = await listOrganizations(userId);
-  const preferred = organizations.find((organization) => organization.id === selected);
-  const personal = organizations.find((organization) => organization.personal);
-  if (personal) return preferred?.id ?? personal.id;
-  try {
-    const organization = await insertOrganization(userId, "Personal", true);
-    return preferred?.id ?? organization.id;
-  } catch (error) {
-    if (!isDuplicateKey(error)) throw error;
-    const existing = (await listOrganizations(userId)).find((organization) => organization.personal);
-    if (!existing) throw error;
-    return preferred?.id ?? existing.id;
-  }
+  return withLifecycleLock("user:" + userId, async () => {
+    if (await accountDeleted(userId)) throw new DashboardError(401, "UNAUTHENTICATED", "Sign in to continue.");
+    const organizations = await listOrganizations(userId);
+    const preferred = organizations.find((organization) => organization.id === selected);
+    const personal = organizations.find((organization) => organization.personal);
+    if (personal) return preferred?.id ?? personal.id;
+    try {
+      const organization = await insertOrganization(userId, "Personal", true);
+      return preferred?.id ?? organization.id;
+    } catch (error) {
+      if (!isDuplicateKey(error)) throw error;
+      const existing = (await listOrganizations(userId)).find((organization) => organization.personal);
+      if (!existing) throw error;
+      return preferred?.id ?? existing.id;
+    }
+  });
 }
 
 export async function createOrganization(userId: string, raw: unknown) {

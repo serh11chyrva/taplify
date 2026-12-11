@@ -53,6 +53,9 @@ export class TaplifyPage {
   @prop({ type: () => Date, default: null })
   public archivedAt?: Date | null;
 
+  @prop({ type: () => Boolean, default: false })
+  public deleting?: boolean;
+
   public updatedAt!: Date;
 }
 

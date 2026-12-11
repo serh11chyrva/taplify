@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { betterAuth } from "better-auth/minimal";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { username } from "better-auth/plugins/username";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import {
@@ -10,6 +10,7 @@ import {
 import { getMongoClient } from "@/server/db/mongodb";
 import { getAuthEnv, getDatabaseEnv, getGoogleAuthEnv } from "@/server/env";
 import { mailConfigured, sendTransactionalMail } from "@/server/dashboard/mail";
+import { accountDeleted } from "@/server/dashboard/lifecycle";
 import { googleUsername } from "@/server/google-username";
 
 async function createAuth() {
@@ -32,6 +33,7 @@ async function createAuth() {
 
   return betterAuth({
     appName: "Taplify",
+    disabledPaths: ["/list-sessions"],
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
     database: mongodbAdapter(db, { client }),
@@ -46,8 +48,29 @@ async function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/update-user" && ctx.body?.username !== undefined) {
-          throw new APIError("BAD_REQUEST", { code: "FIELD_NOT_ALLOWED", message: "Username can only be set during registration." });
+        const remoteRevocation = ["/revoke-session", "/revoke-other-sessions", "/revoke-sessions"].includes(ctx.path)
+          || (ctx.path === "/change-password" && ctx.body?.revokeOtherSessions === true);
+        if (remoteRevocation) {
+          const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
+          if (!session || Date.now() - new Date(session.session.createdAt).getTime() < 86400000) {
+            throw new APIError("FORBIDDEN", { code: "SESSION_TOO_NEW", message: "Wait 24 hours after signing in to end other sessions." });
+          }
+        }
+        if (ctx.path === "/update-user") {
+          const session = await getSessionFromCtx(ctx, { disableCookieCache: true });
+          if (!session || await accountDeleted(session.user.id)) throw new APIError("UNAUTHORIZED", { message: "Sign in to continue." });
+          const body = { ...ctx.body };
+          if (body.name !== undefined) {
+            if (!isValidPublicName(body.name)) throw new APIError("BAD_REQUEST", { code: "INVALID_PUBLIC_NAME", message: publicNameError });
+            body.name = body.name.trim();
+          }
+          if (body.username !== undefined) {
+            if (!isValidUsername(body.username)) throw new APIError("BAD_REQUEST", { code: "INVALID_USERNAME", message: usernameFormatError });
+            body.username = body.username.toLowerCase();
+            const existing = await ctx.context.adapter.findOne<{ id: string }>({ model: "user", where: [{ field: "username", value: body.username }] });
+            if (existing && existing.id !== session.user.id) throw new APIError("CONFLICT", { code: "USERNAME_TAKEN", message: usernameTakenError });
+          }
+          return { context: { body } };
         }
         if (ctx.path !== "/sign-up/email") return;
 
@@ -62,6 +85,13 @@ async function createAuth() {
       }),
     },
     databaseHooks: {
+      session: {
+        create: {
+          async before(session) {
+            if (await accountDeleted(session.userId)) return false;
+          },
+        },
+      },
       user: {
         create: {
           async before(user, ctx) {

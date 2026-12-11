@@ -1,4 +1,5 @@
 import "server-only";
+import { withLifecycleLock } from "./lifecycle";
 import { randomUUID } from "node:crypto";
 import { inviteInput, invitationPath, roleLabels, type OrganizationInvitation } from "@/lib/dashboard/invitations";
 import { resourceId } from "@/lib/dashboard/organizations";
@@ -137,23 +138,26 @@ export async function acceptInvitation(user: Recipient, invitationId: string) {
     throw new DashboardError(403, "EMAIL_NOT_VERIFIED", "Verify your email before accepting the invitation.");
   }
   const { organizationId, email } = record;
-  const membership = { organizationId, userId: user.id };
-  const mongoose = await connectMongoose();
-  await mongoose.connection.transaction(async (session) => {
-    const invitations = getInvitationModel();
-    const members = getMembershipModel();
-    const claim = await invitations.findOneAndUpdate(
-      { _id: invitationId, organizationId, email, state: "pending", expiresAt: { $gt: new Date() } },
-      { $set: { state: "accepted", acceptedBy: user.id } },
-      { session, returnDocument: "after" },
-    ).lean();
-    if (!claim) {
-      const accepted = await invitations.exists({ _id: invitationId, state: "accepted", acceptedBy: user.id }).session(session);
-      const member = await members.exists(membership).session(session);
-      if (accepted && member) return;
-      throw unavailableInvitation();
-    }
-    await members.updateOne(membership, { $setOnInsert: { ...membership, role: claim.role } }, { upsert: true, session });
-  });
-  return { organizationId };
+  return withLifecycleLock("user:" + user.id, () => withLifecycleLock("organization:" + organizationId, async () => {
+    if (!await getOrganizationModel().exists({ _id: organizationId, deleting: { $ne: true } })) throw unavailableInvitation();
+    const membership = { organizationId, userId: user.id };
+    const mongoose = await connectMongoose();
+    await mongoose.connection.transaction(async (session) => {
+      const invitations = getInvitationModel();
+      const members = getMembershipModel();
+      const claim = await invitations.findOneAndUpdate(
+        { _id: invitationId, organizationId, email, state: "pending", expiresAt: { $gt: new Date() } },
+        { $set: { state: "accepted", acceptedBy: user.id } },
+        { session, returnDocument: "after" },
+      ).lean();
+      if (!claim) {
+        const accepted = await invitations.exists({ _id: invitationId, state: "accepted", acceptedBy: user.id }).session(session);
+        const member = await members.exists(membership).session(session);
+        if (accepted && member) return;
+        throw unavailableInvitation();
+      }
+      await members.updateOne(membership, { $setOnInsert: { ...membership, role: claim.role } }, { upsert: true, session });
+    });
+    return { organizationId };
+  }));
 }
