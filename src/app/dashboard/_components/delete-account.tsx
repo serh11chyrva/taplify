@@ -1,11 +1,13 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
 
 export function DeleteAccount({ hasPassword, hasGoogle }: { hasPassword: boolean; hasGoogle: boolean }) {
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -25,7 +27,7 @@ export function DeleteAccount({ hasPassword, hasGoogle }: { hasPassword: boolean
     try {
       if (password) await dashboardRequest("/api/account/deletion/start", jsonRequest("POST", {}));
       await dashboardRequest("/api/account/delete", jsonRequest("POST", { confirmation, password: password || undefined }));
-      window.location.assign("/sign-in");
+      router.replace("/sign-in");
     } catch (problem) { setError(requestMessage(problem)); setPending(false); }
   }
   return <section className="mx-auto grid max-w-xl gap-5 px-4 py-10"><Link className="text-sm underline" href="/dashboard">Back to dashboard</Link><h1 className="text-3xl font-semibold">Delete account</h1>
