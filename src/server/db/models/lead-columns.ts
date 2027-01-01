@@ -16,6 +16,8 @@ class LeadColumns {
   public userId!: string;
   @prop({ type: () => [String], required: true })
   public columns!: string[];
+  @prop({ type: () => [String], default: undefined })
+  public order?: string[];
 }
 
 export const getLeadColumnsModel = () => getModelForClass(LeadColumns);

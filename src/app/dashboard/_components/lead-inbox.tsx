@@ -19,7 +19,7 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div><h1 className="text-3xl font-semibold tracking-tight">Leads</h1><p className="mt-1 text-sm text-muted-foreground">Inquiries from this page.</p></div>
         <div className="flex flex-wrap gap-2">
-          <LeadColumnPicker key={`${columns.automatic}:${columns.selected.join(",")}`} api={`${api}/lead-columns`} {...columns} />
+          <LeadColumnPicker key={JSON.stringify(columns)} api={`${api}/lead-columns`} {...columns} />
           {canExport && <LeadExportButton href={`${api}/leads/export${leadQueryString(filters, 1)}`} />}
         </div>
       </header>

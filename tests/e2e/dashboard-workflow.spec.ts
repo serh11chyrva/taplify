@@ -116,7 +116,7 @@ test("scopes resources and resolves concurrent page writes", async ({ context, b
 });
 
 test("validates form versions and records a submission once", async ({ context }) => {
-  const { organizationId } = await register(context);
+  const { organizationId, page } = await register(context);
   const api = `/api/organizations/${organizationId}/pages`;
   const { id: pageId } = await (await context.request.post(api, {
     data: { name: "Contact page", type: "Personal", requestId: randomUUID() },
@@ -154,6 +154,28 @@ test("validates form versions and records a submission once", async ({ context }
   const columns = `${route}/lead-columns`;
   expect((await context.request.put(columns, { data: { columns: [`answer:${email.id}`, "status"] } })).status()).toBe(200);
   expect(await (await context.request.get(columns)).json()).toMatchObject({ selected: [`answer:${email.id}`, "status"], automatic: false });
+
+  await test.step("Reorder hidden columns and change visibility", async () => {
+    await page.goto(`${origin}/dashboard/${organizationId}/pages/${pageId}/leads`);
+    const toggle = page.locator("summary").filter({ hasText: "Columns" });
+    await toggle.click();
+    const list = page.getByRole("list", { name: "Table columns" });
+    const rows = list.getByRole("listitem");
+    await expect(rows).toHaveCount(5 + form.fields.length);
+    await list.getByRole("button", { name: /^Reorder Read state,/ }).dragTo(rows.nth(1));
+    await expect(rows.nth(1)).toHaveText("Read state");
+    await list.getByRole("button", { name: "Show Source", pressed: false }).click();
+    await page.getByRole("button", { name: "Save columns" }).click();
+    await expect(page.getByRole("columnheader", { name: "Source" })).toBeVisible();
+
+    await page.reload();
+    await toggle.click();
+    await expect(rows.nth(1)).toHaveText("Read state");
+    await expect(rows.nth(1).getByRole("button", { name: "Show Read state", pressed: false })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Read state" })).toHaveCount(0);
+    await expect(page.getByRole("columnheader", { name: "Source" })).toBeVisible();
+  });
+
   const exported = await context.request.get(`${route}/leads/export?status=in_progress`);
   expect(exported.status()).toBe(200);
   expect(await exported.text()).toContain(`"'=1+1"`);

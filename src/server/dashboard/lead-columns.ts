@@ -33,24 +33,36 @@ export async function leadColumns(userId: string, organizationId: string, pageId
     availableColumns(organizationId, pageId, page),
     getLeadColumnsModel().findOne({ organizationId, pageId, userId }).lean(),
   ]);
-  const keys = new Set(available.map((column) => column.key));
+  const lookup = new Map(available.map((column) => [column.key, column]));
   const automatic = ["status", "read", "submittedAt", ...available.filter((column) => column.key.startsWith("answer:")).slice(0, 3).map((column) => column.key)];
-  return { available, selected: preference ? preference.columns.filter((key) => keys.has(key)) : automatic, automatic: !preference };
+  const selected = preference ? preference.columns.filter((key) => lookup.has(key)) : automatic;
+  const order = new Set([...(preference?.order ?? selected), ...lookup.keys()]);
+  const ordered = [...order].flatMap((key) => lookup.get(key) ?? []);
+  return { available: ordered, selected, automatic: !preference };
 }
 
 export async function setLeadColumns(userId: string, organizationId: string, pageId: string, raw: unknown) {
   const { page } = await requireInbox(userId, organizationId, pageId);
-  const { columns } = validate(z.object({ columns: z.array(z.string().max(48)).max(100).nullable() }), raw);
+  const columnKey = z.string().max(48);
+  const { columns, order } = validate(z.object({
+    columns: z.array(columnKey).max(100).nullable(),
+    order: z.array(columnKey).optional(),
+  }), raw);
   const key = { organizationId, pageId, userId };
   if (!columns) {
     await getLeadColumnsModel().deleteOne(key);
     return { saved: true };
   }
   const available = new Set((await availableColumns(organizationId, pageId, page)).map((column) => column.key));
-  if (columns.some((column) => !available.has(column))) {
+  const ordered = [...new Set([...(order ?? []), ...columns])];
+  if (ordered.some((column) => !available.has(column))) {
     throw new DashboardError(422, "UNKNOWN_COLUMN", "The available columns changed. Reload the list before saving.");
   }
-  await getLeadColumnsModel().updateOne(key, { $set: { columns: [...new Set(columns)] }, $setOnInsert: key }, { upsert: true });
+  const visible = new Set(columns);
+  await getLeadColumnsModel().updateOne(key, {
+    $set: { columns: ordered.filter((column) => visible.has(column)), order: ordered },
+    $setOnInsert: key,
+  }, { upsert: true });
   return { saved: true };
 }
 
