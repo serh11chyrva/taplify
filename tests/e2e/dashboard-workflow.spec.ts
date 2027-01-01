@@ -215,12 +215,15 @@ test("collects consented views across pages and stops after withdrawal", async (
     await test.step("Grant consent and record the first view", async () => {
       const allow = visitor.getByRole("complementary", { name: "Page analytics" }).getByRole("button", { name: "Allow page analytics", exact: true });
       await expect(allow).toBeVisible();
-      const [consentResult, viewed] = await Promise.all([
-        visitor.waitForResponse((response) => response.url().endsWith("/api/public/pages/consent"), { timeout: 10000 }),
+      const [, viewed] = await Promise.all([
+        visitor.waitForResponse((response) => response.url().endsWith("/api/public/pages/consent"), { timeout: 10000 })
+          .then(async (response) => {
+            expect(response.status()).toBe(200);
+            expect(await response.json()).toEqual({ granted: true });
+          }),
         visitor.waitForResponse((response) => response.url().endsWith(endpoint(slugs[0])), { timeout: 12000 }),
         allow.click({ timeout: 8000 }),
       ]);
-      expect(await consentResult.json()).toEqual({ granted: true });
       expect((await guest.cookies()).some((cookie) => cookie.name === "taplify_page_analytics")).toBe(true);
       expect(viewed.status()).toBe(200);
       // The collector uses keepalive, so the report is the durable receipt for a browser view.

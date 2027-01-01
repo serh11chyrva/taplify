@@ -1,5 +1,5 @@
 import "server-only";
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
@@ -15,12 +15,11 @@ import { checkWriteOrigin, jsonBody } from "./dashboard";
 
 export const publicPagesApi = new Hono().basePath("/public/pages");
 
-publicPagesApi.use("/:slug/*", async (c, next) => {
-  if (c.req.method !== "POST") { await next(); return; }
+const lockPublishedPage: MiddlewareHandler = async (c, next) => {
   const page = await publishedPage(c.req.param("slug") ?? "");
   if (!page) throw missingResource();
   await withLifecycleLock("organization:" + page.organizationId, async () => { await next(); });
-});
+};
 
 publicPagesApi.post("/consent", bodyLimit({ maxSize: 512 }), async (c) => {
   checkWriteOrigin(c.req.raw);
@@ -44,7 +43,7 @@ publicPagesApi.post("/consent", bodyLimit({ maxSize: 512 }), async (c) => {
 });
 
 publicPagesApi.get("/:slug/media/:assetId", (c) => publishedImage(c.req.param("slug"), c.req.param("assetId")));
-publicPagesApi.post("/:slug/events", bodyLimit({ maxSize: 4096 }), async (c) => {
+publicPagesApi.post("/:slug/events", lockPublishedPage, bodyLimit({ maxSize: 4096 }), async (c) => {
   checkWriteOrigin(c.req.raw);
   c.header("Cache-Control", "no-store");
   return c.json(await recordPageEvent(c.req.param("slug"), c.req.raw, await jsonBody(c.req.raw)));
@@ -54,7 +53,7 @@ publicPagesApi.get("/:slug/form", async (c) => {
   c.header("Cache-Control", "no-store");
   return c.json({ form, version: page.formVersion });
 });
-publicPagesApi.post("/:slug/submissions", bodyLimit({ maxSize: 64 * 1024, onError: () => {
+publicPagesApi.post("/:slug/submissions", lockPublishedPage, bodyLimit({ maxSize: 64 * 1024, onError: () => {
   throw new DashboardError(422, "REQUEST_TOO_LARGE", "This submission is too large.");
 } }), async (c) => {
   checkWriteOrigin(c.req.raw);
