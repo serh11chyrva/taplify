@@ -1,5 +1,6 @@
+import { redirect } from "next/navigation";
 import { LeadInbox } from "@/app/dashboard/_components/lead-inbox";
-import { leadFilters } from "@/lib/dashboard/leads";
+import { leadFilters, leadQueryString } from "@/lib/dashboard/leads";
 import { pageApiPath, pagePath, type DashboardSearch } from "@/lib/dashboard/pages";
 import { leadColumns } from "@/server/dashboard/lead-columns";
 import { listLeads } from "@/server/dashboard/leads";
@@ -14,6 +15,9 @@ export default async function LeadsPage({ params, searchParams }: {
   const [result, columns] = await dashboardRead(() => Promise.all([
     listLeads(user.id, organizationId, pageId, filters), leadColumns(user.id, organizationId, pageId),
   ]));
-  return <LeadInbox base={`${pagePath(organizationId, pageId)}/leads`} api={pageApiPath(organizationId, pageId)}
+  const base = `${pagePath(organizationId, pageId)}/leads`;
+  const lastPage = Math.max(1, Math.ceil(result.total / result.size));
+  if (!result.items.length && filters.page > lastPage) redirect(`${base}${leadQueryString(filters, lastPage)}`);
+  return <LeadInbox base={base} api={pageApiPath(organizationId, pageId)}
     canExport={organization.role === "owner"} columns={columns} filters={filters} {...result} />;
 }

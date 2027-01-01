@@ -178,10 +178,10 @@ test("validates form versions and records a submission once", async ({ context }
       searchParams.get("status") === "in_progress" && searchParams.get("read") === "read" &&
       /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get("to") ?? ""));
 
-    const status = page.getByRole("cell", { name: "In Progress", exact: true });
-    await status.scrollIntoViewIfNeeded();
-    const box = await status.boundingBox();
-    if (!box) throw new Error("Expected a visible status cell");
+    const answer = page.getByRole("cell", { name: "=1+1", exact: true });
+    await answer.scrollIntoViewIfNeeded();
+    const box = await answer.boundingBox();
+    if (!box) throw new Error("Expected a visible answer cell");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page).toHaveURL((url) => url.pathname === `${leadsPath}/${items[0].id}` && url.searchParams.get("read") === "read");
   });
@@ -326,7 +326,7 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(page.getByRole("button", { name: "Status: Archived" })).toBeVisible();
     await page.getByRole("link", { name: "Back to leads" }).click();
     await expect(page.locator("tbody tr")).toHaveCount(1);
-    await expect(page.getByRole("cell", { name: "New", exact: true })).toBeVisible();
+    await expect(page.getByRole("table").getByRole("button", { name: "Status: New", exact: true })).toBeVisible();
 
     const search = await context.request.get(`${route}/leads?search=visitor&read=read`);
     expect(await search.json()).toMatchObject({ total: 0, items: [] });
@@ -336,7 +336,7 @@ test("validates form versions and records a submission once", async ({ context }
     await page.getByRole("button", { name: "Status: Not archived" }).click();
     await page.getByRole("button", { name: "Archived", exact: true }).click();
     await page.getByRole("button", { name: "Apply filters" }).click();
-    await expect(page.getByRole("cell", { name: "Archived", exact: true })).toBeVisible();
+    await expect(page.getByRole("table").getByRole("button", { name: "Status: Archived", exact: true })).toBeVisible();
     await expect(page.locator("tbody tr")).toHaveCount(1);
     const archived = await context.request.get(`${route}/leads/export?format=json&status=archived`);
     expect(await archived.json()).toMatchObject([{ id, status: "archived" }]);
@@ -349,6 +349,16 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(page.getByRole("heading", { name: "No matching inquiries" })).toBeVisible();
     await page.getByRole("link", { name: "Clear filters" }).click();
     await expect(page.locator("tbody tr")).toHaveCount(2);
+  });
+
+  await test.step("Change a status in the table without opening or reading the inquiry", async () => {
+    const table = page.getByRole("table", { name: "Page inquiries" });
+    await table.getByRole("button", { name: "Status: New" }).click();
+    await table.getByRole("button", { name: "Closed", exact: true }).click();
+    await expect(table.getByRole("button", { name: "Status: Closed" })).toBeVisible();
+    await expect(page).toHaveURL(`${origin}${leadsPath}`);
+    const closed = await context.request.get(`${route}/leads?status=closed`);
+    expect(await closed.json()).toMatchObject({ total: 1, items: [{ status: "closed", readAt: null }] });
   });
 
   await test.step("Cancel and confirm inquiry deletion", async () => {

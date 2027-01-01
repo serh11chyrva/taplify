@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowUpRight, Inbox } from "lucide-react";
+import { Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { leadColumnValue, leadQueryString, leadTitle, type Lead, type LeadColumn, type LeadFilters } from "@/lib/dashboard/leads";
 import { LeadExportButton } from "./lead-export-button";
 import { LeadColumnPicker } from "./lead-column-picker";
 import { LeadFilterBar } from "./lead-filter-bar";
-import { SubmittedTime } from "./submitted-time";
+import { LeadTable } from "./lead-table";
 
 export function LeadInbox({ base, api, canExport, columns, filters, items, size, total }: {
   base: string; api: string; canExport: boolean; columns: { available: LeadColumn[]; selected: string[]; automatic: boolean };
@@ -25,39 +25,12 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
       </header>
       <LeadFilterBar key={query} base={base} filters={filters} hasFilters={hasFilters} today={new Date().toISOString().slice(0, 10)} />
       {items.length ? (
-        <div className="isolate overflow-x-auto rounded-xl border bg-surface">
-          <table className="w-full min-w-[34rem] text-left text-sm">
-            <caption className="sr-only">Page inquiries</caption>
-            <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
-              <tr><th scope="col" className="p-3">Inquiry</th>{selected.map((column) =>
-                <th key={column.key} scope="col" className="whitespace-nowrap p-3">{column.label}</th>)}</tr>
-            </thead>
-            <tbody className="divide-y">
-              {items.map((lead) => {
-                const href = `${base}/${lead.id}${query}`;
-                return (
-                  <tr key={lead.id} className="group relative hover:bg-muted/50 focus-within:bg-muted/50">
-                    <th className="max-w-60 p-3" scope="row">
-                      <Link href={href} prefetch={false} className="flex items-center gap-1.5 after:absolute after:inset-0">
-                        <span className="min-w-0 truncate">{leadTitle(lead)}</span>
-                        <ArrowUpRight size={16} aria-hidden="true"
-                          className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
-                      </Link>
-                    </th>
-                    {selected.map((column) => (
-                      <td key={column.key} className={column.key === "submittedAt" ? "whitespace-nowrap p-3 text-muted-foreground" : "max-w-64 truncate p-3 text-muted-foreground"}>
-                        {column.key === "submittedAt" ? (
-                          <Link href={href} prefetch={false} tabIndex={-1} className="relative z-10">
-                            <SubmittedTime value={lead.submittedAt} />
-                          </Link>
-                        ) : leadColumnValue(lead, column.key) || "—"}
-                      </td>
-                    ))}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="overflow-hidden rounded-xl border bg-surface">
+          <LeadTable key={`${base}${query}`} base={base} query={query} endpoint={`${api}/leads`} columns={selected}
+            rows={items.map((lead) => ({
+              id: lead.id, title: leadTitle(lead), status: lead.status,
+              values: selected.map((column) => leadColumnValue(lead, column.key)),
+            }))} />
           <div className="flex items-center justify-between gap-2 border-t p-3 text-sm text-muted-foreground">
             <span>{total} {total === 1 ? "inquiry" : "inquiries"}</span>
             <div className="flex gap-2">
