@@ -1,14 +1,15 @@
 "use client";
 
+import { X } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import type { LeadAnswer } from "@/lib/dashboard/leads";
 
 async function copyAnswer(text: string) {
   try {
     await navigator.clipboard.writeText(text);
-    toast.success("Text copied to clipboard.", { id: "copy-answer" });
+    toast.success("Text copied to clipboard.");
   } catch {
-    toast.error("Couldn't copy text. Check clipboard permissions.", { id: "copy-answer", duration: 4000 });
+    toast.error("Couldn't copy text. Check clipboard permissions.", { duration: 4000 });
   }
 }
 
@@ -39,7 +40,24 @@ export function LeadAnswers({ answers }: { answers: LeadAnswer[] }) {
           })}
         </ul>
       ) : <p className="pb-3 text-sm text-muted-foreground">The visitor left the optional fields blank.</p>}
-      <Toaster theme="dark" position="bottom-center" duration={1800} />
+      <Toaster
+        theme="dark"
+        position="bottom-center"
+        mobileOffset={{ left: 0, right: 0, bottom: 16 }}
+        duration={1800}
+        visibleToasts={3}
+        expand={false}
+        closeButton
+        icons={{ success: null, close: <X size={14} aria-hidden="true" /> }}
+        toastOptions={{
+          style: {
+            width: "max-content", maxWidth: "min(100%, 100vw - 2rem)", left: 0, right: 0, marginInline: "auto",
+            padding: "10px 10px 10px 16px", gap: 12,
+          },
+          closeButtonAriaLabel: "Dismiss notification",
+          classNames: { closeButton: "static! order-last size-6! shrink-0 transform-none!" },
+        }}
+      />
     </section>
   );
 }
