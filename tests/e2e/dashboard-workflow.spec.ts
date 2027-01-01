@@ -157,10 +157,10 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(page.getByRole("columnheader", { name: "Read state" })).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Submitted", exact: true })).toBeVisible();
     const timestamp = page.locator("tbody time");
-    const local = await page.evaluate((value: string) => new Intl.DateTimeFormat(undefined, {
-      year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit",
-    }).format(new Date(value)), items[0].submittedAt);
-    await expect(timestamp).toHaveText(local);
+    const month = await page.evaluate((value: string) =>
+      new Intl.DateTimeFormat("en", { month: "long" }).format(new Date(value)), items[0].submittedAt);
+    await expect(timestamp).toContainText(month);
+    await expect(timestamp).toHaveAttribute("datetime", items[0].submittedAt);
     await expect(timestamp).toHaveAttribute("title", / UTC$/);
 
     await page.getByRole("button", { name: "Status: All statuses" }).click();

@@ -29,7 +29,7 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
           <table className="w-full min-w-[34rem] text-left text-sm">
             <caption className="sr-only">Page inquiries</caption>
             <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
-              <tr><th scope="col" className="py-3 pr-3 pl-9">Inquiry</th>{selected.map((column) =>
+              <tr><th scope="col" className="p-3">Inquiry</th>{selected.map((column) =>
                 <th key={column.key} scope="col" className="whitespace-nowrap p-3">{column.label}</th>)}</tr>
             </thead>
             <tbody className="divide-y">
@@ -37,11 +37,11 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
                 const href = `${base}/${lead.id}${query}`;
                 return (
                   <tr key={lead.id} className="group relative hover:bg-muted/50 focus-within:bg-muted/50">
-                    <th className="max-w-60 py-3 pr-3 pl-9" scope="row">
-                      <Link href={href} prefetch={false} className="block truncate after:absolute after:inset-0">
+                    <th className="max-w-60 p-3" scope="row">
+                      <Link href={href} prefetch={false} className="flex items-center gap-1.5 after:absolute after:inset-0">
+                        <span className="min-w-0 truncate">{leadTitle(lead)}</span>
                         <ArrowUpRight size={16} aria-hidden="true"
-                          className="absolute top-1/2 left-3 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
-                        {leadTitle(lead)}
+                          className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
                       </Link>
                     </th>
                     {selected.map((column) => (
