@@ -1,6 +1,5 @@
 "use client";
 
-import { Copy } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import type { LeadAnswer } from "@/lib/dashboard/leads";
 
@@ -23,14 +22,17 @@ export function LeadAnswers({ answers }: { answers: LeadAnswer[] }) {
             const value = Array.isArray(answer.value) ? answer.value.join(", ") : answer.value;
             return (
               <li key={answer.id} className="border-t">
-                <button type="button" title={`Copy ${answer.label}`} onClick={() => void copyAnswer(value)}
-                  className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start gap-3 rounded-lg px-2 py-3 text-left hover:bg-muted/50 focus-visible:outline-2">
-                  <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
-                    <span className="text-sm text-muted-foreground"><span className="sr-only">Copy </span>{answer.label}</span>
-                    <span className="whitespace-pre-wrap">{value}</span>
+                <button type="button" onClick={() => void copyAnswer(value)}
+                  className="group grid w-full cursor-pointer gap-1 py-3 text-left wrap-anywhere focus-visible:outline-2">
+                  <span className="text-sm text-muted-foreground"><span className="sr-only">Copy </span>{answer.label}</span>
+                  <span className="whitespace-pre-wrap">
+                    {value}
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
+                      className="ml-1.5 inline-block align-[-0.125em] text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100">
+                      <path d="M3.5 10.5h-2v-9h9v2" />
+                      <rect x="5.5" y="5.5" width="9" height="9" />
+                    </svg>
                   </span>
-                  <Copy size={16} aria-hidden="true"
-                    className="mt-1 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100" />
                 </button>
               </li>
             );
