@@ -186,6 +186,14 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(page).toHaveURL((url) => url.pathname === `${leadsPath}/${items[0].id}` && url.searchParams.get("read") === "read");
   });
 
+  await test.step("Copy a visitor answer and offer an email reply", async () => {
+    await expect(page.getByRole("link", { name: "Reply by email" })).toHaveAttribute("href", "mailto:visitor@example.test");
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+    await page.getByRole("button", { name: /Copy .*visitor@example\.test/ }).click();
+    await expect(page.getByText("Text copied to clipboard.")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("visitor@example.test");
+  });
+
   const submissionDetails = page.locator("section").filter({ has: page.getByRole("heading", { name: "Submission details" }) });
   await expect(submissionDetails.locator("time").first()).toHaveAttribute("datetime", details.submittedAt);
   await expect(submissionDetails.locator("time").last()).toHaveAttribute("datetime", details.formPublishedAt);

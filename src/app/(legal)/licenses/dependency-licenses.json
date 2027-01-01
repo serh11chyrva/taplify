@@ -3886,6 +3886,11 @@
       "license": "ISC"
     },
     {
+      "name": "sonner",
+      "version": "2.0.8",
+      "license": "MIT"
+    },
+    {
       "name": "source-map-js",
       "version": "1.2.2",
       "license": "BSD-3-Clause"
