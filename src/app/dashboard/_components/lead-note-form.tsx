@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useTransition, type FormEvent } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { leadNoteMaxLength } from "@/lib/dashboard/leads";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
+import { LeadDeleteDialog } from "./lead-delete-dialog";
 import { SubmittedTime } from "./submitted-time";
 
 function NoteEditor({ endpoint, edit }: {
@@ -64,23 +65,7 @@ export function LeadNoteItem({ endpoint, note, isAuthor, isOwner }: {
   isAuthor: boolean;
   isOwner: boolean;
 }) {
-  const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [error, setError] = useState("");
-  const [pending, startTransition] = useTransition();
-
-  function remove() {
-    if (pending || !window.confirm("Delete this note? This cannot be undone.")) return;
-    setError("");
-    startTransition(async () => {
-      try {
-        await dashboardRequest(endpoint, { method: "DELETE" });
-        router.refresh();
-      } catch (problem) {
-        setError(requestMessage(problem));
-      }
-    });
-  }
 
   return (
     <li className="space-y-1.5 border-t pt-4">
@@ -96,14 +81,11 @@ export function LeadNoteItem({ endpoint, note, isAuthor, isOwner }: {
           <div className="flex shrink-0 text-muted-foreground">
             {isAuthor && (
               <Button type="button" variant="ghost" size="icon" className="size-8 hover:text-foreground"
-                aria-label="Edit note" title="Edit note" disabled={pending} onClick={() => { setError(""); setEditing(true); }}>
+                aria-label="Edit note" title="Edit note" onClick={() => setEditing(true)}>
                 <Pencil size={15} aria-hidden="true" />
               </Button>
             )}
-            <Button type="button" variant="ghost" size="icon" className="size-8 hover:text-danger"
-              aria-label="Delete note" title="Delete note" disabled={pending} onClick={remove}>
-              <Trash2 size={15} aria-hidden="true" />
-            </Button>
+            <LeadDeleteDialog target="note" endpoint={endpoint} />
           </div>
         )}
       </div>
@@ -112,7 +94,6 @@ export function LeadNoteItem({ endpoint, note, isAuthor, isOwner }: {
       ) : (
         <p className="whitespace-pre-wrap wrap-anywhere text-sm">{note.text}</p>
       )}
-      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </li>
   );
 }

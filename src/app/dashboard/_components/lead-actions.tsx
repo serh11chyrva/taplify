@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { LeadDeleteDialog } from "./lead-delete-dialog";
 import { leadStatusLabels, type Lead, type LeadStatus } from "@/lib/dashboard/leads";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
 
@@ -23,15 +24,13 @@ export function LeadActions({ lead, endpoint, back, canDelete }: { lead: Pick<Le
     return () => { active = false; };
   }, [endpoint, lead.readAt]);
 
-  async function update(intent: { status: LeadStatus } | { read: false } | { remove: true }) {
+  async function update(intent: { status: LeadStatus } | { read: false }) {
     if (pending) return;
-    if ("remove" in intent && !window.confirm("Delete this inquiry?")) return;
     setPending(true);
     setError("");
     try {
-      if ("remove" in intent) await dashboardRequest(endpoint, { method: "DELETE" });
-      else await dashboardRequest(endpoint, jsonRequest("PATCH", intent));
-      if ("read" in intent || "remove" in intent) window.location.replace(back);
+      await dashboardRequest(endpoint, jsonRequest("PATCH", intent));
+      if ("read" in intent) window.location.replace(back);
       else router.refresh();
     } catch (failure) {
       setError(requestMessage(failure));
@@ -50,7 +49,7 @@ export function LeadActions({ lead, endpoint, back, canDelete }: { lead: Pick<Le
           </select>
         </label>
         {markedRead && <Button type="button" variant="outline" disabled={pending} onClick={() => void update({ read: false })}>Mark unread</Button>}
-        {canDelete && <Button type="button" variant="outline" className="text-danger" disabled={pending} onClick={() => void update({ remove: true })}>Delete inquiry</Button>}
+        {canDelete && <LeadDeleteDialog target="inquiry" endpoint={endpoint} back={back} disabled={pending} />}
       </div>
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     </div>

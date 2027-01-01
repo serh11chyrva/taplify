@@ -236,8 +236,24 @@ test("validates form versions and records a submission once", async ({ context }
     expect(Date.parse(saved.editedAt)).toBeGreaterThanOrEqual(Date.parse(note.createdAt));
     await expect(original.locator("time").last()).toHaveAttribute("datetime", saved.editedAt);
 
-    page.once("dialog", (dialog) => dialog.accept());
-    await original.getByRole("button", { name: "Delete note" }).click();
+    const remove = original.getByRole("button", { name: "Delete note" });
+    const confirmation = page.getByRole("dialog", { name: "Delete note?" });
+    await remove.click();
+    await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirmation).not.toBeVisible();
+    await expect(remove).toBeFocused();
+    await expect(notes.getByRole("listitem")).toHaveCount(2);
+
+    await remove.click();
+    await page.route(`**/leads/${items[0].id}/notes/${note.id}`, (route) => route.fulfill({
+      status: 503, json: { message: "Try again shortly." },
+    }), { times: 1 });
+    const confirmDelete = confirmation.getByRole("button", { name: "Delete note" });
+    await confirmDelete.click();
+    await expect(confirmation.getByRole("alert")).toHaveText("Try again shortly.");
+    await confirmDelete.click();
+    await expect(confirmation).not.toBeVisible();
     await expect(notes.getByRole("listitem")).toHaveCount(1);
     await expect(notes.getByText("Schedule a follow-up")).toBeVisible();
     expect((await context.request.delete(`${endpoint}/${note.id}`)).status()).toBe(404);
@@ -300,6 +316,22 @@ test("validates form versions and records a submission once", async ({ context }
     expect(await (await context.request.get(`${route}/leads/${other.id}`)).json()).toMatchObject({
       formHash: details.formHash, formPublishedAt: details.formPublishedAt,
     });
+  });
+
+  await test.step("Cancel and confirm inquiry deletion", async () => {
+    await page.goto(`${leadsPath}/${items[0].id}?status=in_progress`);
+    const remove = page.getByRole("button", { name: "Delete inquiry" });
+    const confirmation = page.getByRole("dialog", { name: "Delete inquiry?" });
+    await remove.click();
+    await expect(confirmation).toContainText("internal notes");
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirmation).not.toBeVisible();
+    expect((await context.request.get(leadUrl)).status()).toBe(200);
+
+    await remove.click();
+    await confirmation.getByRole("button", { name: "Delete inquiry" }).click();
+    await expect(page).toHaveURL(`${origin}${leadsPath}?status=in_progress`);
+    expect((await context.request.get(leadUrl)).status()).toBe(404);
   });
 
   const [submission, unpublish] = await Promise.all([
