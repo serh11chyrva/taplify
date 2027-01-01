@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { leadStatusLabels, type Lead, type LeadStatus } from "@/lib/dashboard/leads";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
 
-export function LeadActions({ lead, endpoint, back, canDelete }: { lead: Lead; endpoint: string; back: string; canDelete: boolean }) {
+export function LeadActions({ lead, endpoint, back, canDelete }: { lead: Pick<Lead, "readAt" | "status">; endpoint: string; back: string; canDelete: boolean }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LeadNoteForm } from "@/app/dashboard/_components/lead-note-form";
 import { LeadAnswers } from "@/app/dashboard/_components/lead-answers";
 import { SubmittedTime } from "@/app/dashboard/_components/submitted-time";
 import { LeadActions } from "@/app/dashboard/_components/lead-actions";
@@ -15,6 +16,7 @@ export default async function LeadPage({ params, searchParams }: {
   const { organizationId, pageId, leadId } = await params;
   const { user, organization } = await workspace(organizationId, "leads:manage");
   const lead = await dashboardRead(() => readLead(user.id, organizationId, pageId, leadId));
+  const endpoint = `${pageApiPath(organizationId, pageId)}/leads/${leadId}`;
   const email = lead.answers.find((answer) => answer.kind === "email" && typeof answer.value === "string")?.value;
   const back = `${pagePath(organizationId, pageId)}/leads${leadQueryString(leadFilters(await searchParams))}`;
   return (
@@ -30,7 +32,7 @@ export default async function LeadPage({ params, searchParams }: {
           </Button>
         )}
       </div>
-      <LeadActions key={lead.id} lead={lead} endpoint={`${pageApiPath(organizationId, pageId)}/leads/${leadId}`} back={back} canDelete={organization.role === "owner"} />
+      <LeadActions key={lead.id} lead={{ status: lead.status, readAt: lead.readAt }} endpoint={endpoint} back={back} canDelete={organization.role === "owner"} />
       <div className="grid gap-4 items-start md:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         <LeadAnswers answers={lead.answers} />
         <section className="space-y-3 rounded-xl border bg-surface p-5">
@@ -46,6 +48,23 @@ export default async function LeadPage({ params, searchParams }: {
               </dd>
             </div>
           </dl>
+        </section>
+        <section aria-labelledby="lead-notes" className="min-w-0 space-y-4 rounded-xl border bg-surface p-5 md:col-span-2">
+          <h2 id="lead-notes" className="font-semibold">Internal notes</h2>
+          <LeadNoteForm key={lead.id} endpoint={`${endpoint}/notes`} />
+          {lead.notes.length > 0 && (
+            <ol className="space-y-4" aria-live="polite">
+              {lead.notes.map((note) => (
+                <li key={note.id} className="space-y-1.5 border-t pt-4">
+                  <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+                    <span className="wrap-anywhere text-sm font-medium text-foreground">{note.authorName}</span>
+                    <SubmittedTime value={note.createdAt} />
+                  </div>
+                  <p className="whitespace-pre-wrap wrap-anywhere text-sm">{note.text}</p>
+                </li>
+              ))}
+            </ol>
+          )}
         </section>
       </div>
     </article>

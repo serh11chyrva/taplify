@@ -18,12 +18,12 @@ import { loadAnalytics } from "@/server/dashboard/analytics";
 import { createDraft, listPages, readDraft, saveDraft } from "@/server/dashboard/pages";
 import { privateImage, uploadImage } from "@/server/dashboard/media";
 import { archivePage, publishPage, restorePage, unpublishPage } from "@/server/dashboard/publication";
-import { listLeads, readLead, removeLead, updateLead } from "@/server/dashboard/leads";
+import { addLeadNote, listLeads, readLead, removeLead, updateLead } from "@/server/dashboard/leads";
 import { leadColumns, leadExport, setLeadColumns } from "@/server/dashboard/lead-columns";
 import { createInvitation, listInvitations, revokeInvitation } from "@/server/dashboard/invitations";
 import { listMembers, removeMember, setMemberRole } from "@/server/dashboard/members";
 
-type DashboardApi = { Variables: { userId: string } };
+type DashboardApi = { Variables: { userId: string; userName: string } };
 
 export const dashboardApi = new Hono<DashboardApi>().basePath("/organizations");
 
@@ -53,6 +53,7 @@ dashboardApi.use("*", async (c, next) => {
   const session = await getSession(c.req.raw.headers);
   if (!session) throw new DashboardError(401, "UNAUTHENTICATED", "Sign in to continue.");
   c.set("userId", session.user.id);
+  c.set("userName", session.user.name);
   if (c.req.method === "GET" || c.req.method === "HEAD") { await next(); return; }
   await withLifecycleLock("user:" + session.user.id, async () => {
     if (await accountDeleted(session.user.id)) throw new DashboardError(401, "UNAUTHENTICATED", "Sign in to continue.");
@@ -162,6 +163,10 @@ dashboardApi.put("/:organizationId/pages/:pageId/lead-columns", async (c) => c.j
 dashboardApi.get("/:organizationId/pages/:pageId/leads/:leadId", async (c) => c.json(await readLead(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), c.req.param("leadId"),
 )));
+dashboardApi.post("/:organizationId/pages/:pageId/leads/:leadId/notes", async (c) => c.json(await addLeadNote(
+  { id: c.get("userId"), name: c.get("userName") }, c.req.param("organizationId"), c.req.param("pageId"),
+  c.req.param("leadId"), await jsonBody(c.req.raw),
+), 201));
 dashboardApi.patch("/:organizationId/pages/:pageId/leads/:leadId", async (c) => c.json(await updateLead(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), c.req.param("leadId"), await jsonBody(c.req.raw),
 )));

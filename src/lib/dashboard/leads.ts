@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ContactField } from "./forms";
 import type { DashboardSearch } from "./pages";
 
+export const leadNoteMaxLength = 4000;
 export const leadStatus = z.enum(["new", "in_progress", "closed"]);
 export const leadStatusLabels = { new: "New", in_progress: "In Progress", closed: "Closed" } as const;
 export type LeadStatus = z.infer<typeof leadStatus>;

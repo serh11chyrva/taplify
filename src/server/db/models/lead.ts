@@ -3,6 +3,14 @@ import "reflect-metadata";
 import { getModelForClass, index, modelOptions, prop, Severity } from "@typegoose/typegoose";
 import type { LeadAnswer, LeadStatus } from "@/lib/dashboard/leads";
 
+type LeadNoteRecord = {
+  id: string;
+  text: string;
+  authorId: string;
+  authorName: string;
+  createdAt: Date;
+};
+
 @index({ organizationId: 1, pageId: 1, submittedAt: -1, _id: 1 })
 @modelOptions({
   options: { customName: "Lead", allowMixed: Severity.ALLOW },
@@ -38,6 +46,9 @@ export class LeadRecord {
 
   @prop({ type: () => [Object], required: true })
   public answers!: LeadAnswer[];
+
+  @prop({ type: () => [Object], select: false, default: undefined })
+  public notes?: LeadNoteRecord[];
 
   @prop({ type: () => String })
   public source?: string;

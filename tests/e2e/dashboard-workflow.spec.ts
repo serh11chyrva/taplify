@@ -199,6 +199,29 @@ test("validates form versions and records a submission once", async ({ context }
   await expect(submissionDetails.locator("time").last()).toHaveAttribute("datetime", details.formPublishedAt);
   await expect(submissionDetails.locator("code")).toHaveText(`(${details.formHash})`);
 
+  await test.step("Keep internal notes attributed and separate from visitor answers", async () => {
+    const endpoint = `${leadUrl}/notes`;
+    expect((await context.request.post(endpoint, { data: { text: "  " } })).status()).toBe(422);
+    const response = await context.request.post(endpoint, {
+      data: { text: "Initial contact", authorName: "Visitor", authorId: "visitor", createdAt: "2000-01-01" },
+    });
+    expect(response.status()).toBe(201);
+    const note = await response.json();
+    expect(note.authorName).toBe("Dashboard QA");
+    expect(note.authorId).not.toBe("visitor");
+    expect(Date.parse(note.createdAt)).toBeGreaterThanOrEqual(Date.parse(details.submittedAt));
+
+    const notes = page.getByRole("region", { name: "Internal notes" });
+    await notes.getByRole("textbox", { name: "Internal note" }).fill("Schedule a follow-up");
+    await notes.getByRole("button", { name: "Add note" }).click();
+    await expect(notes.getByText("Schedule a follow-up")).toBeVisible();
+    await page.reload();
+    await expect(notes.getByRole("listitem")).toHaveCount(2);
+    await expect(notes.getByRole("listitem").first()).toContainText("Schedule a follow-up");
+    await expect(notes.getByRole("listitem").last()).toContainText("Dashboard QA");
+    await expect(notes.locator("time").last()).toHaveAttribute("datetime", note.createdAt);
+  });
+
   const columns = `${route}/lead-columns`;
   expect((await context.request.put(columns, { data: { columns: [`answer:${email.id}`, "status"] } })).status()).toBe(200);
   expect(await (await context.request.get(columns)).json()).toMatchObject({ selected: [`answer:${email.id}`, "status"], automatic: false });
@@ -227,9 +250,12 @@ test("validates form versions and records a submission once", async ({ context }
   const exported = await context.request.get(`${route}/leads/export?status=in_progress`);
   expect(exported.status()).toBe(200);
   expect(await exported.text()).toContain(`"'=1+1"`);
+  expect(await exported.text()).not.toContain("Schedule a follow-up");
   const json = await context.request.get(`${route}/leads/export?format=json&status=in_progress`);
   expect(json.headers()["content-disposition"]).toContain('.json"');
-  expect(await json.json()).toMatchObject([{ id: items[0].id, status: "in_progress", answers: items[0].answers }]);
+  const exportedLeads = await json.json();
+  expect(exportedLeads).toMatchObject([{ id: items[0].id, status: "in_progress", answers: items[0].answers }]);
+  expect(exportedLeads[0]).not.toHaveProperty("notes");
   const empty = await context.request.get(`${route}/leads/export?format=json&status=closed`);
   expect(await empty.json()).toEqual([]);
 
@@ -240,6 +266,7 @@ test("validates form versions and records a submission once", async ({ context }
   expect(sheet).toContain("visitor@example.test");
   expect(sheet).toContain(">=1+1</t>");
   expect(sheet).not.toContain("<f>");
+  expect(sheet).not.toContain("Schedule a follow-up");
   expect((await context.request.get(`${route}/leads/export?format=xml`)).status()).toBe(422);
   const otherStatus = await context.request.get(`${route}/leads/export?status=closed`);
   expect(await otherStatus.text()).not.toContain("visitor@example.test");
@@ -415,6 +442,9 @@ test("verifies invitation recipients, enforces roles, and revokes access", async
     expect((await editor.request.get(pageEndpoint)).status()).toBe(200);
     expect((await editor.request.post(`${pageEndpoint}/publish`, { data: { expectedRevision: 1, slug: "editor-publish" } })).status()).toBe(403);
     expect((await editor.request.get(`${pageEndpoint}/leads`)).status()).toBe(403);
+    const missingNotes = `${pageEndpoint}/leads/${randomUUID()}/notes`;
+    expect((await editor.request.post(missingNotes, { data: { text: "Test" } })).status()).toBe(403);
+    expect((await operator.request.post(missingNotes, { data: { text: "Test" } })).status()).toBe(404);
     expect((await operator.request.get(`${pageEndpoint}/leads`)).status()).toBe(200);
     expect((await operator.request.get(`${base}/analytics`)).status()).toBe(200);
     expect((await operator.request.get(`${pageEndpoint}/leads/export`)).status()).toBe(403);

@@ -1,8 +1,9 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { draftSchema } from "@/lib/dashboard/draft";
 import { pageForm } from "@/lib/dashboard/forms";
-import { leadStatus, type Lead, type LeadFilters } from "@/lib/dashboard/leads";
+import { leadNoteMaxLength, leadStatus, type Lead, type LeadFilters } from "@/lib/dashboard/leads";
 import { resourceId } from "@/lib/dashboard/organizations";
 import { escapeRegex } from "@/lib/dashboard/pages";
 import { getLeadModel, type LeadRecord } from "@/server/db/models/lead";
@@ -57,7 +58,7 @@ export async function listLeads(userId: string, organizationId: string, pageId: 
 
 export async function readLead(userId: string, organizationId: string, pageId: string, leadId: string) {
   const { page } = await requireInbox(userId, organizationId, pageId);
-  const record = await getLeadModel().findOne(leadKey(organizationId, pageId, leadId)).lean();
+  const record = await getLeadModel().findOne(leadKey(organizationId, pageId, leadId)).select("+notes").lean();
   if (!record) throw missingResource();
   let { formHash, formPublishedAt } = record;
   if (!formHash && record.formVersion === page.formVersion && page.publishedDraft) {
@@ -65,7 +66,19 @@ export async function readLead(userId: string, organizationId: string, pageId: s
     if (form) formHash = formVersionHash(record.formVersion, form);
     formPublishedAt = formPublicationDate(page);
   }
-  return { ...leadDto(record), formHash, formPublishedAt: formPublishedAt?.toISOString() };
+  const notes = (record.notes ?? []).map((note) => ({ ...note, createdAt: note.createdAt.toISOString() })).reverse();
+  return { ...leadDto(record), formHash, formPublishedAt: formPublishedAt?.toISOString(), notes };
+}
+
+export async function addLeadNote(
+  author: { id: string; name: string }, organizationId: string, pageId: string, leadId: string, input: unknown,
+) {
+  await requireInbox(author.id, organizationId, pageId);
+  const { text } = validate(z.object({ text: z.string().trim().min(1, "Enter a note.").max(leadNoteMaxLength) }), input);
+  const note = { id: randomUUID(), text, authorId: author.id, authorName: author.name, createdAt: new Date() };
+  const result = await getLeadModel().updateOne(leadKey(organizationId, pageId, leadId), { $push: { notes: note } });
+  if (!result.matchedCount) throw missingResource();
+  return note;
 }
 
 export async function updateLead(userId: string, organizationId: string, pageId: string, leadId: string, input: unknown) {
