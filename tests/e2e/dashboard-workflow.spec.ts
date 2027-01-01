@@ -325,10 +325,11 @@ test("validates form versions and records a submission once", async ({ context }
 
   await test.step("Archive a lead, filter the archive and restore it", async () => {
     const id = items[0].id;
+    const inquiry = page.getByRole("article");
     await page.goto(`${leadsPath}/${id}`);
-    await page.getByRole("button", { name: "Status: In Progress" }).click();
-    await page.getByRole("button", { name: "Archived", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Status: Archived" })).toBeVisible();
+    await inquiry.getByRole("button", { name: "Status: In Progress" }).click();
+    await inquiry.getByRole("button", { name: "Archived", exact: true }).click();
+    await expect(inquiry.getByRole("button", { name: "Status: Archived" })).toBeVisible();
     await page.getByRole("link", { name: "Back to leads" }).click();
     await expect(page.locator("tbody tr")).toHaveCount(1);
     await expect(page.getByRole("table").getByRole("button", { name: "Status: New", exact: true })).toBeVisible();
@@ -347,9 +348,10 @@ test("validates form versions and records a submission once", async ({ context }
     expect(await archived.json()).toMatchObject([{ id, status: "archived" }]);
 
     await page.getByRole("link", { name: "visitor@example.test", exact: true }).click();
-    await page.getByRole("button", { name: "Status: Archived" }).click();
-    await page.getByRole("button", { name: "In Progress", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Status: In Progress" })).toBeVisible();
+    await expect(page).toHaveURL(`${origin}${leadsPath}/${id}?status=archived`);
+    await inquiry.getByRole("button", { name: "Status: Archived" }).click();
+    await inquiry.getByRole("button", { name: "In Progress", exact: true }).click();
+    await expect(inquiry.getByRole("button", { name: "Status: In Progress" })).toBeVisible();
     await page.getByRole("link", { name: "Back to leads" }).click();
     await expect(page.getByRole("heading", { name: "No matching inquiries" })).toBeVisible();
     await page.getByRole("link", { name: "Clear filters" }).click();
