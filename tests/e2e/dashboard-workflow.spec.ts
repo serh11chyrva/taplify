@@ -361,6 +361,38 @@ test("validates form versions and records a submission once", async ({ context }
     expect(await closed.json()).toMatchObject({ total: 1, items: [{ status: "closed", readAt: null }] });
   });
 
+  await test.step("Select, archive and restore multiple inquiries", async () => {
+    const stale = await context.request.patch(`${route}/leads`, {
+      data: { ids: [items[0].id, randomUUID()], status: "archived" },
+    });
+    expect(stale.status()).toBe(409);
+    expect(await (await context.request.get(leadUrl)).json()).toMatchObject({ status: "in_progress" });
+
+    const table = page.getByRole("table", { name: "Page inquiries" });
+    const actions = page.getByRole("group", { name: "Selected inquiries" });
+    const all = table.getByRole("checkbox", { name: "Select all inquiries on this page" });
+    const first = table.locator("tbody tr").first();
+    await first.hover();
+    await first.getByRole("checkbox").check();
+    await expect(actions).toContainText("1 selected");
+    await expect(all).toHaveJSProperty("indeterminate", true);
+    await actions.getByRole("button", { name: "Clear selection" }).click();
+    await expect(actions).toHaveCount(0);
+    await all.check();
+    await expect(actions).toContainText("2 selected");
+    await actions.getByRole("button", { name: "Archive", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "No inquiries in the inbox" })).toBeVisible();
+
+    await page.goto(`${leadsPath}?status=archived`);
+    await expect(table.getByRole("button", { name: "Status: Archived" })).toHaveCount(2);
+    await all.check();
+    await actions.getByRole("button", { name: "Change status" }).click();
+    await actions.getByRole("button", { name: "In Progress" }).click();
+    await expect(page.getByRole("heading", { name: "No matching inquiries" })).toBeVisible();
+    const restored = await context.request.get(`${route}/leads?status=in_progress`);
+    expect(await restored.json()).toMatchObject({ total: 2 });
+  });
+
   await test.step("Cancel and confirm inquiry deletion", async () => {
     await page.goto(`${leadsPath}/${items[0].id}?status=in_progress`);
     const remove = page.getByRole("button", { name: "Delete inquiry" });
@@ -542,6 +574,9 @@ test("verifies invitation recipients, enforces roles, and revokes access", async
     expect((await editor.request.get(pageEndpoint)).status()).toBe(200);
     expect((await editor.request.post(`${pageEndpoint}/publish`, { data: { expectedRevision: 1, slug: "editor-publish" } })).status()).toBe(403);
     expect((await editor.request.get(`${pageEndpoint}/leads`)).status()).toBe(403);
+    const archive = { data: { ids: [teamLead._id], status: "archived" } };
+    expect((await editor.request.patch(`${pageEndpoint}/leads`, archive)).status()).toBe(403);
+    expect((await operator.request.patch(`${pageEndpoint}/leads`, archive)).status()).toBe(200);
     const missingNotes = `${pageEndpoint}/leads/${randomUUID()}/notes`;
     expect((await editor.request.post(missingNotes, { data: { text: "Test" } })).status()).toBe(403);
     expect((await operator.request.post(missingNotes, { data: { text: "Test" } })).status()).toBe(404);

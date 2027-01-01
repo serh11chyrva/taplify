@@ -6,11 +6,14 @@ import { pageForm } from "@/lib/dashboard/forms";
 import { leadNoteMaxLength, leadStatus, type Lead, type LeadFilters } from "@/lib/dashboard/leads";
 import { resourceId } from "@/lib/dashboard/organizations";
 import { escapeRegex } from "@/lib/dashboard/pages";
+import { connectMongoose } from "@/server/db/mongoose";
 import { getLeadModel, type LeadRecord } from "@/server/db/models/lead";
 import { DashboardError, missingResource, validate } from "./errors";
 import { requirePage } from "./pages";
 import { formPublicationDate, formVersionHash } from "./publication";
 
+const inboxPageSize = 25;
+const statusUpdate = z.object({ ids: z.array(resourceId).min(1).max(inboxPageSize), status: leadStatus });
 const noteInput = z.object({ text: z.string().trim().min(1, "Enter a note.").max(leadNoteMaxLength) });
 const leadPatch = z.object({ status: leadStatus.optional(), read: z.boolean().optional() })
   .refine((patch) => patch.status !== undefined || patch.read !== undefined, "Choose a change to save.");
@@ -48,7 +51,7 @@ function leadKey(organizationId: string, pageId: string, leadId: string) {
 
 export async function listLeads(userId: string, organizationId: string, pageId: string, filters: LeadFilters) {
   await requireInbox(userId, organizationId, pageId);
-  const size = 25;
+  const size = inboxPageSize;
   const query = leadQuery(organizationId, pageId, filters);
   const [items, total] = await Promise.all([
     getLeadModel().find(query).sort({ submittedAt: -1, _id: 1 }).skip((filters.page - 1) * size).limit(size).lean(),
@@ -113,6 +116,24 @@ export async function changeLeadNote(
   );
   if (!result.matchedCount) throw missingResource();
   return { updated: true };
+}
+
+export async function updateLeadStatuses(userId: string, organizationId: string, pageId: string, input: unknown) {
+  await requireInbox(userId, organizationId, pageId);
+  const { ids, status } = validate(statusUpdate, input);
+  const uniqueIds = [...new Set(ids)];
+  const mongoose = await connectMongoose();
+  return mongoose.connection.transaction(async (session) => {
+    const result = await getLeadModel().updateMany(
+      { organizationId, pageId, _id: { $in: uniqueIds } },
+      { $set: { status } },
+      { session },
+    );
+    if (result.matchedCount !== uniqueIds.length) {
+      throw new DashboardError(409, "SELECTION_CHANGED", "Some inquiries are no longer available. Reload the list and try again.");
+    }
+    return { updated: result.modifiedCount };
+  });
 }
 
 export async function updateLead(userId: string, organizationId: string, pageId: string, leadId: string, input: unknown) {

@@ -3,10 +3,12 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight } from "lucide-react";
+import { Archive, ArrowUpRight, ChevronDown, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { leadStatusLabels, type LeadColumn, type LeadStatus } from "@/lib/dashboard/leads";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
 import { LeadChoiceMenu } from "./lead-choice-menu";
+import { Popup } from "./popup";
 import { SubmittedTime } from "./submitted-time";
 
 const badgeColors: Record<LeadStatus, string> = {
@@ -16,6 +18,9 @@ const badgeColors: Record<LeadStatus, string> = {
   archived: "border-zinc-400/25 bg-zinc-400/10 text-zinc-300 hover:bg-zinc-400/20",
 };
 
+const checkboxClass = "size-4 cursor-pointer accent-primary disabled:cursor-wait";
+const activeStatuses = ["new", "in_progress", "closed"] as const;
+
 type Row = { id: string; title: string; status: LeadStatus; values: string[] };
 
 export function LeadTable({ base, query, endpoint, columns, rows }: {
@@ -24,13 +29,26 @@ export function LeadTable({ base, query, endpoint, columns, rows }: {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
+  const [checked, setChecked] = useState<string[]>([]);
+  const selected = rows.filter((row) => checked.includes(row.id));
+  const allChecked = selected.length === rows.length;
+  const selecting = selected.length > 0;
 
-  function updateStatus(row: Row, status: LeadStatus) {
-    if (pending || status === row.status) return;
+  function toggle(id: string) {
+    setChecked((current) => current.includes(id) ? current.filter((key) => key !== id) : [...current, id]);
+  }
+
+  function updateStatus(status: LeadStatus, row?: Row) {
+    if (pending || row?.status === status) return;
     setError("");
     startTransition(async () => {
       try {
-        await dashboardRequest(`${endpoint}/${row.id}`, jsonRequest("PATCH", { status }));
+        if (row) {
+          await dashboardRequest(`${endpoint}/${row.id}`, jsonRequest("PATCH", { status }));
+        } else {
+          await dashboardRequest(endpoint, jsonRequest("PATCH", { ids: selected.map((item) => item.id), status }));
+          setChecked([]);
+        }
         router.refresh();
       } catch (problem) {
         setError(requestMessage(problem));
@@ -46,16 +64,31 @@ export function LeadTable({ base, query, endpoint, columns, rows }: {
           <caption className="sr-only">Page inquiries</caption>
           <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
             <tr>
-              <th scope="col" className="p-3">Inquiry</th>
+              <th scope="col" className="w-10 pl-3">
+                <input type="checkbox" aria-label="Select all inquiries on this page" checked={allChecked} disabled={pending}
+                  ref={(input) => { if (input) input.indeterminate = selecting && !allChecked; }}
+                  className={`${checkboxClass} block`}
+                  onChange={() => setChecked(allChecked ? [] : rows.map((row) => row.id))} />
+              </th>
+              <th scope="col" className="py-3 pr-3 text-left">Inquiry</th>
               {columns.map((column) => <th key={column.key} scope="col" className="whitespace-nowrap p-3">{column.label}</th>)}
             </tr>
           </thead>
           <tbody className="divide-y">
             {rows.map((row) => {
               const href = `${base}/${row.id}${query}`;
+              const isChecked = checked.includes(row.id);
               return (
-                <tr key={row.id} className="group relative hover:bg-muted/50 focus-within:bg-muted/50">
-                  <th className="max-w-60 p-3" scope="row">
+                <tr key={row.id} data-selected={isChecked}
+                  className="group relative hover:bg-muted/50 focus-within:bg-muted/50 data-[selected=true]:bg-muted">
+                  <td className="relative z-10 w-10">
+                    <label className="grid size-10 cursor-pointer place-items-center">
+                      <input type="checkbox" aria-label={`Select ${row.title}`} checked={isChecked} disabled={pending}
+                        className={`${checkboxClass} ${selecting ? "" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"}`}
+                        onChange={() => toggle(row.id)} />
+                    </label>
+                  </td>
+                  <th className="max-w-60 py-3 pr-3" scope="row">
                     <Link href={href} prefetch={false} className="flex items-center gap-1.5 after:absolute after:inset-0">
                       <span className="min-w-0 truncate">{row.title}</span>
                       <ArrowUpRight size={16} aria-hidden="true"
@@ -67,7 +100,7 @@ export function LeadTable({ base, query, endpoint, columns, rows }: {
                       <td key={key} className="px-3 py-2">
                         <LeadChoiceMenu<LeadStatus> label="Status" variant="badge" className={badgeColors[row.status]}
                           options={leadStatusLabels} value={row.status} disabled={pending}
-                          onChange={(status) => updateStatus(row, status)} />
+                          onChange={(status) => updateStatus(status, row)} />
                       </td>
                     );
                     if (key === "submittedAt") return (
@@ -85,6 +118,29 @@ export function LeadTable({ base, query, endpoint, columns, rows }: {
           </tbody>
         </table>
       </div>
+      {selecting && (
+        <div role="group" aria-label="Selected inquiries"
+          className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-surface px-3 py-2 shadow-lg">
+          <span className="mr-auto text-sm font-medium" aria-live="polite">{selected.length} selected</span>
+          <Popup label="Change status" disabled={pending}
+            className="flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted disabled:opacity-50"
+            trigger={<>Change status <ChevronDown size={15} aria-hidden="true" /></>}>
+            {activeStatuses.map((status) => (
+              <Button key={status} type="button" variant="ghost" size="sm" className="w-full justify-start"
+                onClick={() => updateStatus(status)}>{leadStatusLabels[status]}</Button>
+            ))}
+          </Popup>
+          {selected.some((row) => row.status !== "archived") && (
+            <Button type="button" size="sm" disabled={pending} onClick={() => updateStatus("archived")}>
+              <Archive size={15} aria-hidden="true" /> Archive
+            </Button>
+          )}
+          <Button type="button" variant="ghost" size="icon" className="size-9" disabled={pending}
+            title="Clear selection" aria-label="Clear selection" onClick={() => setChecked([])}>
+            <X size={16} aria-hidden="true" />
+          </Button>
+        </div>
+      )}
     </>
   );
 }
