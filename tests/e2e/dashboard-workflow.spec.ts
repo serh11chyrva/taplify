@@ -151,6 +151,9 @@ test("validates form versions and records a submission once", async ({ context }
   const updated = await context.request.patch(leadUrl, { data: { status: "in_progress", read: true } });
   expect(updated.status()).toBe(200);
   expect(await updated.json()).toMatchObject({ status: "in_progress", readAt: expect.any(String), formVersion: version });
+  const details = await (await context.request.get(leadUrl)).json();
+  expect(details.formHash).toMatch(/^[0-9a-f]{7}$/);
+  expect(Date.parse(details.formPublishedAt)).toBeLessThanOrEqual(Date.parse(details.submittedAt));
   const leadsPath = `/dashboard/${organizationId}/pages/${pageId}/leads`;
   await test.step("Filter leads and open a row outside the inquiry link", async () => {
     await page.goto(leadsPath);
@@ -182,6 +185,11 @@ test("validates form versions and records a submission once", async ({ context }
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page).toHaveURL((url) => url.pathname === `${leadsPath}/${items[0].id}` && url.searchParams.get("read") === "read");
   });
+
+  const submissionDetails = page.locator("section").filter({ has: page.getByRole("heading", { name: "Submission details" }) });
+  await expect(submissionDetails.locator("time").first()).toHaveAttribute("datetime", details.submittedAt);
+  await expect(submissionDetails.locator("time").last()).toHaveAttribute("datetime", details.formPublishedAt);
+  await expect(submissionDetails.locator("code")).toHaveText(`(${details.formHash})`);
 
   const columns = `${route}/lead-columns`;
   expect((await context.request.put(columns, { data: { columns: [`answer:${email.id}`, "status"] } })).status()).toBe(200);
@@ -227,6 +235,16 @@ test("validates form versions and records a submission once", async ({ context }
   expect((await context.request.get(`${route}/leads/export?format=xml`)).status()).toBe(422);
   const otherStatus = await context.request.get(`${route}/leads/export?status=closed`);
   expect(await otherStatus.text()).not.toContain("visitor@example.test");
+
+  await test.step("Keep the form identity across page republication", async () => {
+    expect((await context.request.post(`${route}/publish`, { data: { expectedRevision: revision + 1 } })).status()).toBe(200);
+    expect((await context.request.post(`${publicApi}/submissions`, { data: { ...data, submissionId: randomUUID() } })).status()).toBe(200);
+    const after = await (await context.request.get(`${route}/leads`)).json();
+    const other = after.items.find((item: { id: string }) => item.id !== details.id);
+    expect(await (await context.request.get(`${route}/leads/${other.id}`)).json()).toMatchObject({
+      formHash: details.formHash, formPublishedAt: details.formPublishedAt,
+    });
+  });
 
   const [submission, unpublish] = await Promise.all([
     context.request.post(`${publicApi}/submissions`, { data: { ...data, submissionId: randomUUID() } }),

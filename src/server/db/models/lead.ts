@@ -30,6 +30,12 @@ export class LeadRecord {
   @prop({ type: () => Number, required: true })
   public formVersion!: number;
 
+  @prop({ type: () => Date })
+  public formPublishedAt?: Date;
+
+  @prop({ type: () => String })
+  public formHash?: string;
+
   @prop({ type: () => [Object], required: true })
   public answers!: LeadAnswer[];
 

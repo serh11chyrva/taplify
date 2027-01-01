@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { SubmittedTime } from "@/app/dashboard/_components/submitted-time";
 import { LeadActions } from "@/app/dashboard/_components/lead-actions";
 import { leadFilters, leadQueryString, leadTitle } from "@/lib/dashboard/leads";
 import { pageApiPath, pagePath, type DashboardSearch } from "@/lib/dashboard/pages";
@@ -13,13 +14,12 @@ export default async function LeadPage({ params, searchParams }: {
   const { user, organization } = await workspace(organizationId, "leads:manage");
   const lead = await dashboardRead(() => readLead(user.id, organizationId, pageId, leadId));
   const back = `${pagePath(organizationId, pageId)}/leads${leadQueryString(leadFilters(await searchParams))}`;
-  const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
   return (
     <article className="grid gap-5">
       <Link href={back} className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:underline"><ArrowLeft size={15} /> Back to leads</Link>
       <h1 className="break-all text-3xl font-semibold tracking-tight">{leadTitle(lead)}</h1>
       <LeadActions key={lead.id} lead={lead} endpoint={`${pageApiPath(organizationId, pageId)}/leads/${leadId}`} back={back} canDelete={organization.role === "owner"} />
-      <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(12rem,1fr)]">
+      <div className="grid gap-4 items-start md:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]">
         <section className="space-y-4 rounded-xl border bg-surface p-5">
           <h2 className="font-semibold">Answers</h2>
           {lead.answers.length ? (
@@ -36,9 +36,15 @@ export default async function LeadPage({ params, searchParams }: {
         <section className="space-y-3 rounded-xl border bg-surface p-5">
           <h2 className="font-semibold">Submission details</h2>
           <dl className="grid gap-3 text-sm">
-            <div><dt className="text-muted-foreground">Submitted (UTC)</dt><dd><time dateTime={lead.submittedAt}>{date.format(new Date(lead.submittedAt))}</time></dd></div>
+            <div><dt className="text-muted-foreground">Submitted</dt><dd><SubmittedTime value={lead.submittedAt} /></dd></div>
             <div><dt className="text-muted-foreground">Source</dt><dd>{lead.source ?? "Unattributed"}</dd></div>
-            <div><dt className="text-muted-foreground">Form version</dt><dd>{lead.formVersion}</dd></div>
+            <div>
+              <dt className="text-muted-foreground">Form version</dt>
+              <dd className="flex flex-wrap items-baseline gap-x-1.5" title={`Version ${lead.formVersion}`}>
+                {lead.formPublishedAt ? <SubmittedTime value={lead.formPublishedAt} /> : `Version ${lead.formVersion}`}
+                {lead.formHash && <code className="text-xs text-muted-foreground">({lead.formHash})</code>}
+              </dd>
+            </div>
           </dl>
         </section>
       </div>

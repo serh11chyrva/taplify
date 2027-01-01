@@ -10,7 +10,7 @@ import { getPageModel } from "@/server/db/models/page";
 import { eventRetentionMs, getPageEventModel } from "@/server/db/models/page-event";
 import { getAuthEnv } from "@/server/env";
 import { DashboardError, isDuplicateKey, missingResource, validate } from "./errors";
-import { publishedPage } from "./publication";
+import { formVersionHash, publishedPage } from "./publication";
 import { limitPublicRequest } from "./rate-limit";
 import { organizationVisitor } from "./analytics-consent";
 
@@ -119,7 +119,8 @@ export async function acceptSubmission(slug: string, request: Request, raw: unkn
       await getReceiptModel().create([{ ...receiptKey, fingerprint }], { session });
       await getLeadModel().create([{
         _id: randomUUID(), organizationId: page.organizationId, pageId: page.id, answers,
-        formVersion: page.formVersion, status: "new", submittedAt, source: source?.utmSource || source?.referrer,
+        formVersion: page.formVersion, formPublishedAt: page.formPublishedAt, formHash: formVersionHash(page.formVersion, form),
+        status: "new", submittedAt, source: source?.utmSource || source?.referrer,
       }], { session });
       await getPageEventModel().create([{
         organizationId: page.organizationId, pageId: page.id, type: "submission", eventId: input.submissionId,

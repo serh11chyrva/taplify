@@ -1,11 +1,14 @@
 import "server-only";
 import { z } from "zod";
+import { draftSchema } from "@/lib/dashboard/draft";
+import { pageForm } from "@/lib/dashboard/forms";
 import { leadStatus, type Lead, type LeadFilters } from "@/lib/dashboard/leads";
 import { resourceId } from "@/lib/dashboard/organizations";
 import { escapeRegex } from "@/lib/dashboard/pages";
 import { getLeadModel, type LeadRecord } from "@/server/db/models/lead";
 import { missingResource, validate } from "./errors";
 import { requirePage } from "./pages";
+import { formPublicationDate, formVersionHash } from "./publication";
 
 const leadPatch = z.object({ status: leadStatus.optional(), read: z.boolean().optional() })
   .refine((patch) => patch.status !== undefined || patch.read !== undefined, "Choose a change to save.");
@@ -53,10 +56,16 @@ export async function listLeads(userId: string, organizationId: string, pageId: 
 }
 
 export async function readLead(userId: string, organizationId: string, pageId: string, leadId: string) {
-  await requireInbox(userId, organizationId, pageId);
+  const { page } = await requireInbox(userId, organizationId, pageId);
   const record = await getLeadModel().findOne(leadKey(organizationId, pageId, leadId)).lean();
   if (!record) throw missingResource();
-  return leadDto(record);
+  let { formHash, formPublishedAt } = record;
+  if (!formHash && record.formVersion === page.formVersion && page.publishedDraft) {
+    const form = pageForm(draftSchema.parse(page.publishedDraft));
+    if (form) formHash = formVersionHash(record.formVersion, form);
+    formPublishedAt = formPublicationDate(page);
+  }
+  return { ...leadDto(record), formHash, formPublishedAt: formPublishedAt?.toISOString() };
 }
 
 export async function updateLead(userId: string, organizationId: string, pageId: string, leadId: string, input: unknown) {

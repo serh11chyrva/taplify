@@ -44,6 +44,9 @@ export class TaplifyPage {
   @prop({ type: () => Number, default: 0 })
   public formVersion?: number;
 
+  @prop({ type: () => Date })
+  public formPublishedAt?: Date;
+
   @prop({ type: () => Number, default: 0 })
   public acceptedSubmissions?: number;
 
