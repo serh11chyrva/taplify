@@ -3,8 +3,8 @@ import type { ContactField } from "./forms";
 import type { DashboardSearch } from "./pages";
 
 export const leadNoteMaxLength = 4000;
-export const leadStatus = z.enum(["new", "in_progress", "closed"]);
-export const leadStatusLabels = { new: "New", in_progress: "In Progress", closed: "Closed" } as const;
+export const leadStatus = z.enum(["new", "in_progress", "closed", "archived"]);
+export const leadStatusLabels = { new: "New", in_progress: "In Progress", closed: "Closed", archived: "Archived" } as const;
 export type LeadStatus = z.infer<typeof leadStatus>;
 export type LeadAnswer = { id: string; label: string; kind: ContactField["kind"]; value: string | string[] };
 export type Lead = {

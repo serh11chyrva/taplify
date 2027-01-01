@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useRef, type ReactNode, type KeyboardEvent } from "react";
 
-export function Popup({ label, trigger, children, className = "" }: {
-  label: string; trigger: ReactNode; children: ReactNode; className?: string;
+export function Popup({ label, trigger, children, className = "", disabled = false }: {
+  label: string; trigger: ReactNode; children: ReactNode; className?: string; disabled?: boolean;
 }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -39,7 +39,7 @@ export function Popup({ label, trigger, children, className = "" }: {
     items[next]?.focus();
   }
   return <>
-    <button ref={button} type="button" popoverTarget={id} aria-expanded="false" aria-controls={id} aria-label={label} className={className}
+    <button ref={button} type="button" disabled={disabled} popoverTarget={id} aria-expanded="false" aria-controls={id} aria-label={label} className={className}
       onClick={position} onKeyDown={(event) => {
         if (event.key === "ArrowDown") { event.preventDefault(); position(); panel.current?.showPopover(); panel.current?.querySelector<HTMLElement>("a,button")?.focus(); }
       }}>{trigger}</button>

@@ -69,8 +69,8 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
       ) : (
         <div className="grid justify-items-center gap-2 rounded-xl border border-dashed bg-surface p-10 text-center">
           <Inbox size={23} aria-hidden="true" className="text-muted-foreground" />
-          <h2 className="font-medium">{hasFilters ? "No matching inquiries" : "No inquiries yet"}</h2>
-          <p className="text-sm text-muted-foreground">{hasFilters ? "Try changing the filters." : "Submissions from the published contact form will appear here."}</p>
+          <h2 className="font-medium">{hasFilters ? "No matching inquiries" : "No inquiries in the inbox"}</h2>
+          <p className="text-sm text-muted-foreground">{hasFilters ? "Try changing the filters." : "New inquiries will appear here. Choose Archived in the status filter to view archived inquiries."}</p>
         </div>
       )}
     </section>

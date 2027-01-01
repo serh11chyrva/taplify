@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { LeadDeleteDialog } from "./lead-delete-dialog";
 import { leadStatusLabels, type Lead, type LeadStatus } from "@/lib/dashboard/leads";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
+import { LeadChoiceMenu } from "./lead-choice-menu";
+import { LeadDeleteDialog } from "./lead-delete-dialog";
 
 export function LeadActions({ lead, endpoint, back, canDelete }: { lead: Pick<Lead, "readAt" | "status">; endpoint: string; back: string; canDelete: boolean }) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [refreshing, startTransition] = useTransition();
+  const pending = saving || refreshing;
   const [error, setError] = useState("");
   const [markedRead, setMarkedRead] = useState(Boolean(lead.readAt));
 
@@ -26,28 +29,27 @@ export function LeadActions({ lead, endpoint, back, canDelete }: { lead: Pick<Le
 
   async function update(intent: { status: LeadStatus } | { read: false }) {
     if (pending) return;
-    setPending(true);
+    setSaving(true);
     setError("");
     try {
       await dashboardRequest(endpoint, jsonRequest("PATCH", intent));
       if ("read" in intent) window.location.replace(back);
-      else router.refresh();
+      else startTransition(() => router.refresh());
     } catch (failure) {
       setError(requestMessage(failure));
     } finally {
-      setPending(false);
+      setSaving(false);
     }
   }
 
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm">Status
-          <select className="dashboard-input" disabled={pending} value={lead.status}
-            onChange={(event) => void update({ status: event.target.value as LeadStatus })}>
-            {Object.entries(leadStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
+        <div className="grid gap-1 text-sm">
+          <span>Status</span>
+          <LeadChoiceMenu<LeadStatus> label="Status" className="w-40" options={leadStatusLabels} value={lead.status} disabled={pending}
+            onChange={(status) => { if (status !== lead.status) void update({ status }); }} />
+        </div>
         {markedRead && <Button type="button" variant="outline" disabled={pending} onClick={() => void update({ read: false })}>Mark unread</Button>}
         {canDelete && <LeadDeleteDialog target="inquiry" endpoint={endpoint} back={back} disabled={pending} />}
       </div>

@@ -166,7 +166,7 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(timestamp).toHaveAttribute("datetime", items[0].submittedAt);
     await expect(timestamp).toHaveAttribute("title", / UTC$/);
 
-    await page.getByRole("button", { name: "Status: All statuses" }).click();
+    await page.getByRole("button", { name: "Status: Not archived" }).click();
     await page.getByRole("button", { name: "In Progress", exact: true }).click();
     await page.getByRole("button", { name: "Read state: All inquiries" }).click();
     await page.getByRole("button", { name: "Read", exact: true }).click();
@@ -316,6 +316,39 @@ test("validates form versions and records a submission once", async ({ context }
     expect(await (await context.request.get(`${route}/leads/${other.id}`)).json()).toMatchObject({
       formHash: details.formHash, formPublishedAt: details.formPublishedAt,
     });
+  });
+
+  await test.step("Archive a lead, filter the archive and restore it", async () => {
+    const id = items[0].id;
+    await page.goto(`${leadsPath}/${id}`);
+    await page.getByRole("button", { name: "Status: In Progress" }).click();
+    await page.getByRole("button", { name: "Archived", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Status: Archived" })).toBeVisible();
+    await page.getByRole("link", { name: "Back to leads" }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(page.getByRole("cell", { name: "New", exact: true })).toBeVisible();
+
+    const search = await context.request.get(`${route}/leads?search=visitor&read=read`);
+    expect(await search.json()).toMatchObject({ total: 0, items: [] });
+    const active = await context.request.get(`${route}/leads/export?format=json`);
+    expect(await active.json()).toMatchObject([{ status: "new" }]);
+
+    await page.getByRole("button", { name: "Status: Not archived" }).click();
+    await page.getByRole("button", { name: "Archived", exact: true }).click();
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page.getByRole("cell", { name: "Archived", exact: true })).toBeVisible();
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    const archived = await context.request.get(`${route}/leads/export?format=json&status=archived`);
+    expect(await archived.json()).toMatchObject([{ id, status: "archived" }]);
+
+    await page.getByRole("link", { name: "visitor@example.test", exact: true }).click();
+    await page.getByRole("button", { name: "Status: Archived" }).click();
+    await page.getByRole("button", { name: "In Progress", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Status: In Progress" })).toBeVisible();
+    await page.getByRole("link", { name: "Back to leads" }).click();
+    await expect(page.getByRole("heading", { name: "No matching inquiries" })).toBeVisible();
+    await page.getByRole("link", { name: "Clear filters" }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(2);
   });
 
   await test.step("Cancel and confirm inquiry deletion", async () => {

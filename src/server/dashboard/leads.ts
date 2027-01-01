@@ -27,7 +27,7 @@ export function leadQuery(organizationId: string, pageId: string, filters: LeadF
   const until = filters.to ? new Date(new Date(`${filters.to}T00:00:00.000Z`).getTime() + 86400 * 1000) : undefined;
   return {
     organizationId, pageId,
-    ...(filters.status ? { status: filters.status } : {}),
+    status: filters.status ?? { $ne: "archived" as const },
     ...(filters.read ? { readAt: filters.read === "unread" ? null : { $ne: null } } : {}),
     ...(filters.search ? { $or: [{ "answers.value": search }, { source: search }] } : {}),
     ...(filters.from || until ? { submittedAt: {

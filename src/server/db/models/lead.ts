@@ -1,7 +1,7 @@
 import "server-only";
 import "reflect-metadata";
 import { getModelForClass, index, modelOptions, prop, Severity } from "@typegoose/typegoose";
-import type { LeadAnswer, LeadStatus } from "@/lib/dashboard/leads";
+import { leadStatus, type LeadAnswer, type LeadStatus } from "@/lib/dashboard/leads";
 
 type LeadNoteRecord = {
   id: string;
@@ -27,7 +27,7 @@ export class LeadRecord {
   @prop({ type: () => String, required: true })
   public pageId!: string;
 
-  @prop({ type: () => String, required: true, enum: ["new", "in_progress", "closed"] })
+  @prop({ type: () => String, required: true, enum: leadStatus.options })
   public status!: LeadStatus;
 
   @prop({ type: () => Date, required: true })

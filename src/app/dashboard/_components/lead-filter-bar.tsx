@@ -2,15 +2,16 @@
 
 import { useState, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { leadStatusLabels, type LeadFilters } from "@/lib/dashboard/leads";
+import { LeadChoiceMenu } from "./lead-choice-menu";
 import { Popup } from "./popup";
 
 const field = "grid min-w-0 flex-1 basis-36 gap-1 text-xs text-muted-foreground";
 const trigger = "dashboard-input flex h-10 items-center justify-between gap-2 whitespace-nowrap hover:border-muted-foreground pointer-coarse:hidden";
 const native = "dashboard-input hidden h-10 w-full pointer-coarse:block";
-const statusOptions = { "": "All statuses", ...leadStatusLabels };
+const statusOptions = { "": "Not archived", ...leadStatusLabels };
 const readOptions = { "": "All inquiries", unread: "Unread", read: "Read" };
 
 function ChoiceFilter({ name, label, initial = "", options }: {
@@ -23,15 +24,7 @@ function ChoiceFilter({ name, label, initial = "", options }: {
       <select name={name} aria-label={label} className={native} value={value} onChange={(event) => setValue(event.target.value)}>
         {Object.entries(options).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
       </select>
-      <Popup label={`${label}: ${options[value]}`} className={trigger}
-        trigger={<>{options[value]}<ChevronDown size={15} aria-hidden="true" /></>}>
-        {Object.entries(options).map(([key, text]) => (
-          <Button key={key} type="button" variant="ghost" size="sm" aria-pressed={value === key}
-            className="w-full justify-between aria-pressed:bg-muted" onClick={() => setValue(key)}>
-            {text}{value === key && <Check size={15} aria-hidden="true" />}
-          </Button>
-        ))}
-      </Popup>
+      <LeadChoiceMenu label={label} options={options} value={value} onChange={setValue} className="pointer-coarse:hidden" />
     </div>
   );
 }
