@@ -213,13 +213,18 @@ test("validates form versions and records a submission once", async ({ context }
 
     const notes = page.getByRole("region", { name: "Internal notes" });
     await notes.getByRole("textbox", { name: "Internal note" }).fill("Schedule a follow-up");
-    await notes.getByRole("button", { name: "Add note" }).click();
-    await expect(notes.getByText("Schedule a follow-up")).toBeVisible();
+    const [created] = await Promise.all([
+      page.waitForResponse((result) => result.request().method() === "POST" && new URL(result.url()).pathname === endpoint),
+      notes.getByRole("button", { name: "Add note" }).click(),
+    ]);
+    expect(created.status()).toBe(201);
+    const entries = notes.getByRole("listitem");
+    await expect(entries.first()).toContainText("Schedule a follow-up");
     await page.reload();
-    await expect(notes.getByRole("listitem")).toHaveCount(2);
-    await expect(notes.getByRole("listitem").first()).toContainText("Schedule a follow-up");
-    await expect(notes.getByRole("listitem").last()).toContainText("Dashboard QA");
-    const original = notes.getByRole("listitem").last();
+    await expect(entries).toHaveCount(2);
+    await expect(entries.first()).toContainText("Schedule a follow-up");
+    const original = entries.last();
+    await expect(original).toContainText("Dashboard QA");
     await expect(original.locator("time")).toHaveAttribute("datetime", note.createdAt);
     await original.getByRole("button", { name: "Edit note" }).click();
     const field = original.getByRole("textbox", { name: "Edit note" });
@@ -243,19 +248,19 @@ test("validates form versions and records a submission once", async ({ context }
     await page.keyboard.press("Escape");
     await expect(confirmation).not.toBeVisible();
     await expect(remove).toBeFocused();
-    await expect(notes.getByRole("listitem")).toHaveCount(2);
+    await expect(entries).toHaveCount(2);
 
     await remove.click();
     await page.route(`**/leads/${items[0].id}/notes/${note.id}`, (route) => route.fulfill({
-      status: 503, json: { message: "Try again shortly." },
+      status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "Try again shortly." } },
     }), { times: 1 });
     const confirmDelete = confirmation.getByRole("button", { name: "Delete note" });
     await confirmDelete.click();
     await expect(confirmation.getByRole("alert")).toHaveText("Try again shortly.");
     await confirmDelete.click();
     await expect(confirmation).not.toBeVisible();
-    await expect(notes.getByRole("listitem")).toHaveCount(1);
-    await expect(notes.getByText("Schedule a follow-up")).toBeVisible();
+    await expect(entries).toHaveCount(1);
+    await expect(entries.first()).toContainText("Schedule a follow-up");
     expect((await context.request.delete(`${endpoint}/${note.id}`)).status()).toBe(404);
   });
 
