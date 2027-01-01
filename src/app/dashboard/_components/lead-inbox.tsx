@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { Download, Inbox, Search } from "lucide-react";
+import { Inbox, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { leadColumnValue, leadQueryString, leadStatusLabels, leadTitle, type Lead, type LeadColumn, type LeadFilters } from "@/lib/dashboard/leads";
+import { LeadExportButton } from "./lead-export-button";
 import { LeadColumnPicker } from "./lead-column-picker";
 
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
@@ -19,9 +20,7 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
         <div><h1 className="text-3xl font-semibold tracking-tight">Leads</h1><p className="mt-1 text-sm text-muted-foreground">Inquiries from this page.</p></div>
         <div className="flex flex-wrap gap-2">
           <LeadColumnPicker key={`${columns.automatic}:${columns.selected.join(",")}`} api={`${api}/lead-columns`} {...columns} />
-          {canExport && <Button asChild variant="outline" size="sm"><a href={`${api}/leads/export${query}`}>
-            <Download size={15} aria-hidden="true" /> Export CSV
-          </a></Button>}
+          {canExport && <LeadExportButton href={`${api}/leads/export${leadQueryString(filters, 1)}`} />}
         </div>
       </header>
       <form action={base} className="flex flex-wrap items-end gap-2 rounded-xl border bg-surface p-3">

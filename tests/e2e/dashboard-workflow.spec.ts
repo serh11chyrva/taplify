@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from "fflate";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { MongoClient } from "mongodb";
@@ -156,6 +157,20 @@ test("validates form versions and records a submission once", async ({ context }
   const exported = await context.request.get(`${route}/leads/export?status=in_progress`);
   expect(exported.status()).toBe(200);
   expect(await exported.text()).toContain(`"'=1+1"`);
+  const json = await context.request.get(`${route}/leads/export?format=json&status=in_progress`);
+  expect(json.headers()["content-disposition"]).toContain('.json"');
+  expect(await json.json()).toMatchObject([{ id: items[0].id, status: "in_progress", answers: items[0].answers }]);
+  const empty = await context.request.get(`${route}/leads/export?format=json&status=closed`);
+  expect(await empty.json()).toEqual([]);
+
+  const xlsx = await context.request.get(`${route}/leads/export?format=xlsx&status=in_progress`);
+  expect(xlsx.headers()["content-disposition"]).toContain('.xlsx"');
+  const files = unzipSync(await xlsx.body());
+  const sheet = strFromU8(files["xl/worksheets/sheet1.xml"]);
+  expect(sheet).toContain("visitor@example.test");
+  expect(sheet).toContain(">=1+1</t>");
+  expect(sheet).not.toContain("<f>");
+  expect((await context.request.get(`${route}/leads/export?format=xml`)).status()).toBe(422);
   const otherStatus = await context.request.get(`${route}/leads/export?status=closed`);
   expect(await otherStatus.text()).not.toContain("visitor@example.test");
 

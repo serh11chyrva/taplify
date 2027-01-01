@@ -151,7 +151,7 @@ dashboardApi.get("/:organizationId/pages/:pageId/leads", async (c) => c.json(awa
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), leadFilters(c.req.query()),
 )));
 dashboardApi.get("/:organizationId/pages/:pageId/leads/export", (c) => leadExport(
-  c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), leadFilters(c.req.query()),
+  c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), leadFilters(c.req.query()), c.req.query("format"),
 ));
 dashboardApi.get("/:organizationId/pages/:pageId/lead-columns", async (c) => c.json(await leadColumns(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"),

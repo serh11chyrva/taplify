@@ -42,6 +42,7 @@
     "better-auth": "1.7.25",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
+    "fflate": "^0.8.4",
     "hono": "4.13.19",
     "lucide-react": "1.74.0",
     "mongodb": "7.9.0",

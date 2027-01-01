@@ -7,6 +7,7 @@ import { getLeadModel } from "@/server/db/models/lead";
 import { getLeadColumnsModel } from "@/server/db/models/lead-columns";
 import type { TaplifyPage } from "@/server/db/models/page";
 import { DashboardError, validate } from "./errors";
+import { leadWorkbook } from "./lead-workbook";
 import { leadDto, leadQuery, requireInbox } from "./leads";
 
 async function availableColumns(organizationId: string, pageId: string, page: TaplifyPage): Promise<LeadColumn[]> {
@@ -58,27 +59,56 @@ export function csvCell(value: string) {
   return `"${escaped.replaceAll('"', '""')}"`;
 }
 
-export async function leadExport(userId: string, organizationId: string, pageId: string, filters: LeadFilters) {
+const exportTypes = {
+  csv: "text/csv; charset=utf-8",
+  json: "application/json; charset=utf-8",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+
+export async function leadExport(userId: string, organizationId: string, pageId: string, filters: LeadFilters, rawFormat = "csv") {
   const { page } = await requireInbox(userId, organizationId, pageId, "leads:export");
-  const columns = await availableColumns(organizationId, pageId, page);
+  const format = validate(z.enum(["csv", "json", "xlsx"]), rawFormat);
+  const columns = format === "json" ? [] : await availableColumns(organizationId, pageId, page);
   const cursor = getLeadModel().find(leadQuery(organizationId, pageId, filters)).sort({ submittedAt: -1, _id: 1 }).lean().cursor();
   const encoder = new TextEncoder();
   const line = (values: string[]) => encoder.encode(`${values.map(csvCell).join(",")}\r\n`);
+  let workbook: ReturnType<typeof leadWorkbook> | undefined;
+  let first = true;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      controller.enqueue(encoder.encode("\ufeff"));
-      controller.enqueue(line(columns.map((column) => column.label)));
+      const labels = columns.map((column) => column.label);
+      if (format === "json") {
+        controller.enqueue(encoder.encode("["));
+      } else if (format === "xlsx") {
+        workbook = leadWorkbook((chunk) => controller.enqueue(chunk));
+        workbook.row(labels);
+      } else {
+        controller.enqueue(encoder.encode("\ufeff"));
+        controller.enqueue(line(labels));
+      }
     },
     async pull(controller) {
       try {
-        const record = await cursor.next();
-        if (!record) {
-          await cursor.close();
-          controller.close();
-          return;
-        }
-        const lead = leadDto(record);
-        controller.enqueue(line(columns.map((column) => leadColumnValue(lead, column.key))));
+        // Compression can buffer several rows before emitting a chunk.
+        do {
+          const record = await cursor.next();
+          if (!record) {
+            await cursor.close();
+            if (format === "json") controller.enqueue(encoder.encode("]"));
+            workbook?.finish();
+            controller.close();
+            return;
+          }
+          const lead = leadDto(record);
+          if (format === "json") {
+            controller.enqueue(encoder.encode((first ? "" : ",") + JSON.stringify(lead)));
+            first = false;
+          } else {
+            const values = columns.map((column) => leadColumnValue(lead, column.key));
+            if (workbook) workbook.row(values);
+            else controller.enqueue(line(values));
+          }
+        } while ((controller.desiredSize ?? 0) > 0);
       } catch {
         await cursor.close().catch(() => {});
         controller.error(new Error("Unable to export this inbox."));
@@ -89,8 +119,8 @@ export async function leadExport(userId: string, organizationId: string, pageId:
     },
   });
   return new Response(stream, { headers: {
-    "Content-Type": "text/csv; charset=utf-8",
-    "Content-Disposition": `attachment; filename="taplify-leads-${pageId}.csv"`,
+    "Content-Type": exportTypes[format],
+    "Content-Disposition": `attachment; filename="taplify-leads-${pageId}.${format}"`,
     "Cache-Control": "private, no-store",
   } });
 }
