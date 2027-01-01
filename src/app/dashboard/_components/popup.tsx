@@ -21,12 +21,13 @@ export function Popup({ label, trigger, children, className = "" }: {
     const rect = button.current?.getBoundingClientRect();
     if (!rect || !panel.current) return;
     const left = Math.max(8, Math.min(rect.left, window.innerWidth - 288));
+    const above = rect.top - 16;
+    const below = window.innerHeight - rect.bottom - 16;
+    const openAbove = below < 352 && above > below;
     panel.current.style.left = left + "px";
-    panel.current.style.top = (rect.bottom + 8) + "px";
-    if (rect.bottom + 300 > window.innerHeight) {
-      panel.current.style.top = "auto";
-      panel.current.style.bottom = (window.innerHeight - rect.top + 8) + "px";
-    } else panel.current.style.bottom = "auto";
+    panel.current.style.maxHeight = `min(70dvh, 32rem, ${Math.max(0, openAbove ? above : below)}px)`;
+    panel.current.style.top = openAbove ? "auto" : (rect.bottom + 8) + "px";
+    panel.current.style.bottom = openAbove ? (window.innerHeight - rect.top + 8) + "px" : "auto";
   }
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;

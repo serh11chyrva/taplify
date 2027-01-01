@@ -28,7 +28,7 @@ export type LeadFilters = {
 export type LeadColumn = { key: string; label: string };
 export const systemLeadColumns: LeadColumn[] = [
   { key: "status", label: "Status" }, { key: "read", label: "Read state" },
-  { key: "submittedAt", label: "Submitted (UTC)" }, { key: "source", label: "Source" },
+  { key: "submittedAt", label: "Submitted" }, { key: "source", label: "Source" },
   { key: "formVersion", label: "Form version" },
 ];
 

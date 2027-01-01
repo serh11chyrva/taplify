@@ -34,7 +34,7 @@ export async function leadColumns(userId: string, organizationId: string, pageId
     getLeadColumnsModel().findOne({ organizationId, pageId, userId }).lean(),
   ]);
   const lookup = new Map(available.map((column) => [column.key, column]));
-  const automatic = ["status", "read", "submittedAt", ...available.filter((column) => column.key.startsWith("answer:")).slice(0, 3).map((column) => column.key)];
+  const automatic = ["status", "submittedAt", ...available.filter((column) => column.key.startsWith("answer:")).slice(0, 3).map((column) => column.key)];
   const selected = preference ? preference.columns.filter((key) => lookup.has(key)) : automatic;
   const order = new Set([...(preference?.order ?? selected), ...lookup.keys()]);
   const ordered = [...order].flatMap((key) => lookup.get(key) ?? []);
@@ -88,7 +88,7 @@ export async function leadExport(userId: string, organizationId: string, pageId:
   let first = true;
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
-      const labels = columns.map((column) => column.label);
+      const labels = columns.map((column) => column.key === "submittedAt" ? "Submitted (UTC)" : column.label);
       if (format === "json") {
         controller.enqueue(encoder.encode("["));
       } else if (format === "xlsx") {

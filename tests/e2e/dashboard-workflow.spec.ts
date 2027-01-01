@@ -151,12 +151,44 @@ test("validates form versions and records a submission once", async ({ context }
   const updated = await context.request.patch(leadUrl, { data: { status: "in_progress", read: true } });
   expect(updated.status()).toBe(200);
   expect(await updated.json()).toMatchObject({ status: "in_progress", readAt: expect.any(String), formVersion: version });
+  const leadsPath = `/dashboard/${organizationId}/pages/${pageId}/leads`;
+  await test.step("Filter leads and open a row outside the inquiry link", async () => {
+    await page.goto(leadsPath);
+    await expect(page.getByRole("columnheader", { name: "Read state" })).toHaveCount(0);
+    await expect(page.getByRole("columnheader", { name: "Submitted", exact: true })).toBeVisible();
+    const timestamp = page.locator("tbody time");
+    const local = await page.evaluate((value: string) => new Intl.DateTimeFormat(undefined, {
+      year: "numeric", month: "long", day: "numeric", hour: "numeric", minute: "2-digit",
+    }).format(new Date(value)), items[0].submittedAt);
+    await expect(timestamp).toHaveText(local);
+    await expect(timestamp).toHaveAttribute("title", / UTC$/);
+
+    await page.getByRole("button", { name: "Status: All statuses" }).click();
+    await page.getByRole("button", { name: "In Progress", exact: true }).click();
+    await page.getByRole("button", { name: "Read state: All inquiries" }).click();
+    await page.getByRole("button", { name: "Read", exact: true }).click();
+    await page.getByRole("button", { name: "To (UTC): Any date" }).click();
+    await page.getByRole("button", { name: "Previous month" }).click();
+    await page.getByRole("button", { name: "Today", exact: true }).click();
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page).toHaveURL(({ searchParams }) =>
+      searchParams.get("status") === "in_progress" && searchParams.get("read") === "read" &&
+      /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get("to") ?? ""));
+
+    const status = page.getByRole("cell", { name: "In Progress", exact: true });
+    await status.scrollIntoViewIfNeeded();
+    const box = await status.boundingBox();
+    if (!box) throw new Error("Expected a visible status cell");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page).toHaveURL((url) => url.pathname === `${leadsPath}/${items[0].id}` && url.searchParams.get("read") === "read");
+  });
+
   const columns = `${route}/lead-columns`;
   expect((await context.request.put(columns, { data: { columns: [`answer:${email.id}`, "status"] } })).status()).toBe(200);
   expect(await (await context.request.get(columns)).json()).toMatchObject({ selected: [`answer:${email.id}`, "status"], automatic: false });
 
   await test.step("Reorder hidden columns and change visibility", async () => {
-    await page.goto(`${origin}/dashboard/${organizationId}/pages/${pageId}/leads`);
+    await page.goto(leadsPath);
     const toggle = page.locator("summary").filter({ hasText: "Columns" });
     await toggle.click();
     const list = page.getByRole("list", { name: "Table columns" });

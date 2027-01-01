@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Inbox, Search } from "lucide-react";
+import { ArrowUpRight, Inbox } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { leadColumnValue, leadQueryString, leadStatusLabels, leadTitle, type Lead, type LeadColumn, type LeadFilters } from "@/lib/dashboard/leads";
+import { leadColumnValue, leadQueryString, leadTitle, type Lead, type LeadColumn, type LeadFilters } from "@/lib/dashboard/leads";
 import { LeadExportButton } from "./lead-export-button";
 import { LeadColumnPicker } from "./lead-column-picker";
-
-const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" });
+import { LeadFilterBar } from "./lead-filter-bar";
+import { SubmittedTime } from "./submitted-time";
 
 export function LeadInbox({ base, api, canExport, columns, filters, items, size, total }: {
   base: string; api: string; canExport: boolean; columns: { available: LeadColumn[]; selected: string[]; automatic: boolean };
@@ -23,45 +23,39 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
           {canExport && <LeadExportButton href={`${api}/leads/export${leadQueryString(filters, 1)}`} />}
         </div>
       </header>
-      <form action={base} className="flex flex-wrap items-end gap-2 rounded-xl border bg-surface p-3">
-        <label className="grid gap-1 text-xs text-muted-foreground">Search
-          <input className="dashboard-input" name="search" placeholder="Search answers…" maxLength={100} defaultValue={filters.search} />
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">Status
-          <select className="dashboard-input" name="status" defaultValue={filters.status ?? ""}>
-            <option value="">All statuses</option>
-            {Object.entries(leadStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">Read state
-          <select className="dashboard-input" name="read" defaultValue={filters.read ?? ""}>
-            <option value="">All inquiries</option><option value="unread">Unread</option><option value="read">Read</option>
-          </select>
-        </label>
-        <label className="grid gap-1 text-xs text-muted-foreground">From (UTC)<input type="date" className="dashboard-input" name="from" defaultValue={filters.from} /></label>
-        <label className="grid gap-1 text-xs text-muted-foreground">To (UTC)<input type="date" className="dashboard-input" name="to" defaultValue={filters.to} /></label>
-        <Button type="submit" variant="outline" size="sm"><Search size={15} aria-hidden="true" /> Apply filters</Button>
-        {hasFilters && <Button asChild variant="ghost" size="sm"><Link href={base}>Clear filters</Link></Button>}
-      </form>
+      <LeadFilterBar key={query} base={base} filters={filters} hasFilters={hasFilters} today={new Date().toISOString().slice(0, 10)} />
       {items.length ? (
-        <div className="overflow-x-auto rounded-xl border bg-surface">
+        <div className="isolate overflow-x-auto rounded-xl border bg-surface">
           <table className="w-full min-w-[34rem] text-left text-sm">
             <caption className="sr-only">Page inquiries</caption>
             <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
-              <tr><th scope="col" className="p-3">Inquiry</th>{selected.map((column) =>
+              <tr><th scope="col" className="py-3 pr-3 pl-9">Inquiry</th>{selected.map((column) =>
                 <th key={column.key} scope="col" className="whitespace-nowrap p-3">{column.label}</th>)}</tr>
             </thead>
             <tbody className="divide-y">
-              {items.map((lead) => (
-                <tr key={lead.id} className="hover:bg-muted/40">
-                  <th className="max-w-60 truncate p-3" scope="row"><Link href={`${base}/${lead.id}${query}`} className="hover:underline">{leadTitle(lead)}</Link></th>
-                  {selected.map((column) => <td key={column.key} className="max-w-64 truncate p-3 text-muted-foreground">
-                    {column.key === "submittedAt"
-                      ? <time dateTime={lead.submittedAt}>{date.format(new Date(lead.submittedAt))}</time>
-                      : leadColumnValue(lead, column.key) || "—"}
-                  </td>)}
-                </tr>
-              ))}
+              {items.map((lead) => {
+                const href = `${base}/${lead.id}${query}`;
+                return (
+                  <tr key={lead.id} className="group relative hover:bg-muted/50 focus-within:bg-muted/50">
+                    <th className="max-w-60 py-3 pr-3 pl-9" scope="row">
+                      <Link href={href} prefetch={false} className="block truncate after:absolute after:inset-0">
+                        <ArrowUpRight size={16} aria-hidden="true"
+                          className="absolute top-1/2 left-3 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
+                        {leadTitle(lead)}
+                      </Link>
+                    </th>
+                    {selected.map((column) => (
+                      <td key={column.key} className={column.key === "submittedAt" ? "whitespace-nowrap p-3 text-muted-foreground" : "max-w-64 truncate p-3 text-muted-foreground"}>
+                        {column.key === "submittedAt" ? (
+                          <Link href={href} prefetch={false} tabIndex={-1} className="relative z-10">
+                            <SubmittedTime value={lead.submittedAt} />
+                          </Link>
+                        ) : leadColumnValue(lead, column.key) || "—"}
+                      </td>
+                    ))}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           <div className="flex items-center justify-between gap-2 border-t p-3 text-sm text-muted-foreground">
