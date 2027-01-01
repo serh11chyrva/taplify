@@ -18,7 +18,7 @@ import { loadAnalytics } from "@/server/dashboard/analytics";
 import { createDraft, listPages, readDraft, saveDraft } from "@/server/dashboard/pages";
 import { privateImage, uploadImage } from "@/server/dashboard/media";
 import { archivePage, publishPage, restorePage, unpublishPage } from "@/server/dashboard/publication";
-import { addLeadNote, listLeads, readLead, removeLead, updateLead } from "@/server/dashboard/leads";
+import { addLeadNote, changeLeadNote, listLeads, readLead, removeLead, updateLead } from "@/server/dashboard/leads";
 import { leadColumns, leadExport, setLeadColumns } from "@/server/dashboard/lead-columns";
 import { createInvitation, listInvitations, revokeInvitation } from "@/server/dashboard/invitations";
 import { listMembers, removeMember, setMemberRole } from "@/server/dashboard/members";
@@ -167,6 +167,14 @@ dashboardApi.post("/:organizationId/pages/:pageId/leads/:leadId/notes", async (c
   { id: c.get("userId"), name: c.get("userName") }, c.req.param("organizationId"), c.req.param("pageId"),
   c.req.param("leadId"), await jsonBody(c.req.raw),
 ), 201));
+dashboardApi.patch("/:organizationId/pages/:pageId/leads/:leadId/notes/:noteId", async (c) => c.json(await changeLeadNote(
+  c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), c.req.param("leadId"), c.req.param("noteId"),
+  { type: "edit", input: await jsonBody(c.req.raw) },
+)));
+dashboardApi.delete("/:organizationId/pages/:pageId/leads/:leadId/notes/:noteId", async (c) => c.json(await changeLeadNote(
+  c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), c.req.param("leadId"), c.req.param("noteId"),
+  { type: "delete" },
+)));
 dashboardApi.patch("/:organizationId/pages/:pageId/leads/:leadId", async (c) => c.json(await updateLead(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), c.req.param("leadId"), await jsonBody(c.req.raw),
 )));

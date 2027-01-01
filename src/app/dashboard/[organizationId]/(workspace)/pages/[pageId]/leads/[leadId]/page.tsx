@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LeadNoteForm } from "@/app/dashboard/_components/lead-note-form";
+import { LeadNoteForm, LeadNoteItem } from "@/app/dashboard/_components/lead-note-form";
 import { LeadAnswers } from "@/app/dashboard/_components/lead-answers";
 import { SubmittedTime } from "@/app/dashboard/_components/submitted-time";
 import { LeadActions } from "@/app/dashboard/_components/lead-actions";
@@ -55,13 +55,8 @@ export default async function LeadPage({ params, searchParams }: {
           {lead.notes.length > 0 && (
             <ol className="space-y-4" aria-live="polite">
               {lead.notes.map((note) => (
-                <li key={note.id} className="space-y-1.5 border-t pt-4">
-                  <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
-                    <span className="wrap-anywhere text-sm font-medium text-foreground">{note.authorName}</span>
-                    <SubmittedTime value={note.createdAt} />
-                  </div>
-                  <p className="whitespace-pre-wrap wrap-anywhere text-sm">{note.text}</p>
-                </li>
+                <LeadNoteItem key={note.id} endpoint={`${endpoint}/notes/${note.id}`} note={note}
+                  isAuthor={note.authorId === user.id} isOwner={organization.role === "owner"} />
               ))}
             </ol>
           )}

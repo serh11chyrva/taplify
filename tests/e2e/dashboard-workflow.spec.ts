@@ -219,7 +219,28 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(notes.getByRole("listitem")).toHaveCount(2);
     await expect(notes.getByRole("listitem").first()).toContainText("Schedule a follow-up");
     await expect(notes.getByRole("listitem").last()).toContainText("Dashboard QA");
-    await expect(notes.locator("time").last()).toHaveAttribute("datetime", note.createdAt);
+    const original = notes.getByRole("listitem").last();
+    await expect(original.locator("time")).toHaveAttribute("datetime", note.createdAt);
+    await original.getByRole("button", { name: "Edit note" }).click();
+    const field = original.getByRole("textbox", { name: "Edit note" });
+    await expect(field).toHaveValue("Initial contact");
+    await expect(original.getByRole("button", { name: "Save changes" })).toBeDisabled();
+    await field.fill("Contact confirmed");
+    await original.getByRole("button", { name: "Save changes" }).click();
+    await expect(original).toContainText("(edited at ");
+    await page.reload();
+    await expect(original).toContainText("Contact confirmed");
+    await expect(original.locator("time").first()).toHaveAttribute("datetime", note.createdAt);
+    const saved = (await (await context.request.get(leadUrl)).json()).notes[1];
+    expect(saved).toMatchObject({ id: note.id, authorId: note.authorId, createdAt: note.createdAt });
+    expect(Date.parse(saved.editedAt)).toBeGreaterThanOrEqual(Date.parse(note.createdAt));
+    await expect(original.locator("time").last()).toHaveAttribute("datetime", saved.editedAt);
+
+    page.once("dialog", (dialog) => dialog.accept());
+    await original.getByRole("button", { name: "Delete note" }).click();
+    await expect(notes.getByRole("listitem")).toHaveCount(1);
+    await expect(notes.getByText("Schedule a follow-up")).toBeVisible();
+    expect((await context.request.delete(`${endpoint}/${note.id}`)).status()).toBe(404);
   });
 
   const columns = `${route}/lead-columns`;
@@ -413,8 +434,12 @@ test("verifies invitation recipients, enforces roles, and revokes access", async
     const outdated = await invite(operating.email, "operator");
     const database = process.env.MONGODB_URI;
     if (!database?.startsWith("mongodb://127.0.0.1:27017/taplify_dashboard_test?")) throw new Error("Expected an isolated dashboard database.");
+    const teamLead = {
+      _id: randomUUID(), organizationId, pageId, submittedAt: new Date(), status: "new", formVersion: 1, answers: [],
+    };
     const mongo = await new MongoClient(database).connect();
     try {
+      await mongo.db("taplify_dashboard_test").collection<typeof teamLead>("leads").insertOne(teamLead);
       await mongo.db("taplify_dashboard_test").collection<{ _id: string; expiresAt: Date }>("organization_invitations")
         .updateOne({ _id: outdated }, { $set: { expiresAt: new Date(Date.now() - 1000) } });
     } finally {
@@ -457,6 +482,24 @@ test("verifies invitation recipients, enforces roles, and revokes access", async
     expect((await context.request.patch(`${base}/members/${membership?.id}`, { data: { role: "operator" } })).status()).toBe(200);
     expect((await editor.request.get(pageEndpoint)).status()).toBe(403);
     expect((await editor.request.get(`${base}/analytics`)).status()).toBe(200);
+
+    await test.step("Only authors can edit notes and owners can delete other members' notes", async () => {
+      const endpoint = `${pageEndpoint}/leads/${teamLead._id}/notes`;
+      const add = async () => {
+        const response = await operator.request.post(endpoint, { data: { text: "Contacted" } });
+        expect(response.status()).toBe(201);
+        return `${endpoint}/${(await response.json()).id}`;
+      };
+      const note = await add();
+      const edit = { data: { text: "Updated" } };
+      expect((await context.request.patch(note, edit)).status()).toBe(403);
+      expect((await editor.request.patch(note, edit)).status()).toBe(403);
+      expect((await editor.request.delete(note)).status()).toBe(403);
+      expect((await operator.request.patch(note, edit)).status()).toBe(200);
+      expect((await operator.request.delete(note)).status()).toBe(200);
+      expect((await context.request.delete(await add())).status()).toBe(200);
+    });
+
     expect((await context.request.delete(`${base}/members/${membership?.id}`)).status()).toBe(200);
     expect((await editor.request.get(`${base}/analytics`)).status()).toBe(404);
     expect((await editor.request.post(`${editorEndpoint}/accept`)).status()).toBe(409);

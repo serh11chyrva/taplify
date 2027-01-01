@@ -9,6 +9,7 @@ type LeadNoteRecord = {
   authorId: string;
   authorName: string;
   createdAt: Date;
+  editedAt?: Date;
 };
 
 @index({ organizationId: 1, pageId: 1, submittedAt: -1, _id: 1 })

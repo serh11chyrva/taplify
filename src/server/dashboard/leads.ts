@@ -7,10 +7,11 @@ import { leadNoteMaxLength, leadStatus, type Lead, type LeadFilters } from "@/li
 import { resourceId } from "@/lib/dashboard/organizations";
 import { escapeRegex } from "@/lib/dashboard/pages";
 import { getLeadModel, type LeadRecord } from "@/server/db/models/lead";
-import { missingResource, validate } from "./errors";
+import { DashboardError, missingResource, validate } from "./errors";
 import { requirePage } from "./pages";
 import { formPublicationDate, formVersionHash } from "./publication";
 
+const noteInput = z.object({ text: z.string().trim().min(1, "Enter a note.").max(leadNoteMaxLength) });
 const leadPatch = z.object({ status: leadStatus.optional(), read: z.boolean().optional() })
   .refine((patch) => patch.status !== undefined || patch.read !== undefined, "Choose a change to save.");
 
@@ -66,7 +67,9 @@ export async function readLead(userId: string, organizationId: string, pageId: s
     if (form) formHash = formVersionHash(record.formVersion, form);
     formPublishedAt = formPublicationDate(page);
   }
-  const notes = (record.notes ?? []).map((note) => ({ ...note, createdAt: note.createdAt.toISOString() })).reverse();
+  const notes = (record.notes ?? []).map((note) => ({
+    ...note, createdAt: note.createdAt.toISOString(), editedAt: note.editedAt?.toISOString(),
+  })).reverse();
   return { ...leadDto(record), formHash, formPublishedAt: formPublishedAt?.toISOString(), notes };
 }
 
@@ -74,11 +77,42 @@ export async function addLeadNote(
   author: { id: string; name: string }, organizationId: string, pageId: string, leadId: string, input: unknown,
 ) {
   await requireInbox(author.id, organizationId, pageId);
-  const { text } = validate(z.object({ text: z.string().trim().min(1, "Enter a note.").max(leadNoteMaxLength) }), input);
+  const { text } = validate(noteInput, input);
   const note = { id: randomUUID(), text, authorId: author.id, authorName: author.name, createdAt: new Date() };
   const result = await getLeadModel().updateOne(leadKey(organizationId, pageId, leadId), { $push: { notes: note } });
   if (!result.matchedCount) throw missingResource();
   return note;
+}
+
+export async function changeLeadNote(
+  userId: string, organizationId: string, pageId: string, leadId: string, noteId: string,
+  action: { type: "edit"; input: unknown } | { type: "delete" },
+) {
+  const { organization } = await requireInbox(userId, organizationId, pageId);
+  if (!resourceId.safeParse(noteId).success) throw missingResource();
+  const key = leadKey(organizationId, pageId, leadId);
+  const model = getLeadModel();
+  const lead = await model.findOne(key).select("notes").lean();
+  const note = lead?.notes?.find((item) => item.id === noteId);
+  if (!note) throw missingResource();
+  if (note.authorId !== userId && !(action.type === "delete" && organization.role === "owner")) {
+    throw new DashboardError(403, "FORBIDDEN", "You do not have permission to change this note.");
+  }
+
+  if (action.type === "delete") {
+    const result = await model.updateOne(key, { $pull: { notes: { id: noteId } } });
+    if (!result.modifiedCount) throw missingResource();
+    return { deleted: true };
+  }
+
+  const { text } = validate(noteInput, action.input);
+  if (text === note.text) return { updated: false };
+  const result = await model.updateOne(
+    { ...key, "notes.id": noteId },
+    { $set: { "notes.$.text": text, "notes.$.editedAt": new Date() } },
+  );
+  if (!result.matchedCount) throw missingResource();
+  return { updated: true };
 }
 
 export async function updateLead(userId: string, organizationId: string, pageId: string, leadId: string, input: unknown) {
