@@ -1,11 +1,40 @@
 import Link from "./dashboard-link";
-import { Inbox } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { leadColumnValue, leadQueryString, leadTitle, type Lead, type LeadColumn, type LeadFilters } from "@/lib/dashboard/leads";
+import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { leadColumnValue, leadPageNumbers, leadQueryString, leadTitle, type Lead, type LeadColumn, type LeadFilters } from "@/lib/dashboard/leads";
 import { LeadExportButton } from "./lead-export-button";
 import { LeadColumnPicker } from "./lead-column-picker";
 import { LeadFilterBar } from "./lead-filter-bar";
 import { LeadTable } from "./lead-table";
+
+function LeadPagination({ base, filters, total, size, shown }: {
+  base: string; filters: LeadFilters; total: number; size: number; shown: number;
+}) {
+  const current = filters.page;
+  const last = Math.ceil(total / size);
+  const href = (page: number) => base + leadQueryString(filters, page);
+  const control = "inline-flex h-8 min-w-7 items-center justify-center rounded-md px-1 text-xs font-medium hover:bg-muted hover:text-foreground focus-visible:outline-ring sm:size-9 sm:text-sm";
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-sm tabular-nums text-muted-foreground">
+      <span>{total} {total === 1 ? "inquiry" : "inquiries"} ({shown} shown)</span>
+      {last > 1 && (
+        <nav aria-label="Inquiry pages" className="flex max-w-full items-center gap-0.5 overflow-x-auto">
+          {current > 1 ? (
+            <Link className={control} aria-label="Previous page" href={href(current - 1)}><ChevronLeft size={16} aria-hidden="true" /></Link>
+          ) : <button className={control} disabled aria-label="Previous page"><ChevronLeft size={16} className="opacity-30" aria-hidden="true" /></button>}
+          {leadPageNumbers(current, last).map((page, index) => page === null ? (
+            <span key={`gap-${index}`} aria-hidden="true" className="px-0.5">…</span>
+          ) : (
+            <Link key={page} href={href(page)} aria-label={`Page ${page}`} aria-current={page === current ? "page" : undefined}
+              className={`${control} aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground`}>{page}</Link>
+          ))}
+          {current < last ? (
+            <Link className={control} aria-label="Next page" href={href(current + 1)}><ChevronRight size={16} aria-hidden="true" /></Link>
+          ) : <button className={control} disabled aria-label="Next page"><ChevronRight size={16} className="opacity-30" aria-hidden="true" /></button>}
+        </nav>
+      )}
+    </div>
+  );
+}
 
 export function LeadInbox({ base, api, canExport, columns, filters, items, size, total, unread }: {
   base: string; api: string; canExport: boolean; columns: { available: LeadColumn[]; selected: string[]; automatic: boolean };
@@ -40,13 +69,7 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
               id: lead.id, title: leadTitle(lead), status: lead.status, read: lead.readAt !== null,
               values: selected.map((column) => leadColumnValue(lead, column.key)),
             }))} />
-          <div className="flex items-center justify-between gap-2 border-t p-3 text-sm text-muted-foreground">
-            <span>{total} {total === 1 ? "inquiry" : "inquiries"}</span>
-            <div className="flex gap-2">
-              {filters.page > 1 && <Button asChild variant="outline" size="sm"><Link href={`${base}${leadQueryString(filters, filters.page - 1)}`}>Previous</Link></Button>}
-              {filters.page * size < total && <Button asChild variant="outline" size="sm"><Link href={`${base}${leadQueryString(filters, filters.page + 1)}`}>Next</Link></Button>}
-            </div>
-          </div>
+          <LeadPagination base={base} filters={filters} total={total} size={size} shown={items.length} />
         </div>
       ) : (
         <div className="grid justify-items-center gap-2 rounded-xl border border-dashed bg-surface p-10 text-center">

@@ -68,6 +68,13 @@ export function leadFilters(query: DashboardSearch): LeadFilters {
   };
 }
 
+export function leadPageNumbers(current: number, last: number): (number | null)[] {
+  if (last <= 7) return Array.from({ length: last }, (_, index) => index + 1);
+  if (current <= 4) return [1, 2, 3, 4, 5, null, last];
+  if (current >= last - 3) return [1, null, last - 4, last - 3, last - 2, last - 1, last];
+  return [1, null, current - 1, current, current + 1, null, last];
+}
+
 export function leadQueryString(filters: LeadFilters, page = filters.page) {
   const query = new URLSearchParams();
   for (const key of ["search", "status", "read", "from", "to"] as const) {
