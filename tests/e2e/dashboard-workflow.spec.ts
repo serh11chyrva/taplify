@@ -54,9 +54,11 @@ test("creates, publishes, archives, and restores a page", async ({ context, brow
   await page.getByRole("button", { name: "Create draft" }).click();
   const created = await creation;
   expect(created.status()).toBe(201);
-  const { id: pageId } = await created.json();
+  await expect(page).toHaveURL(/\/dashboard\/pages\/[A-Za-z0-9_-]{22}\/editor$/);
+  const pageId = expandId(new URL(page.url()).pathname.split("/")[3]);
+  if (!pageId) throw new Error("Expected a compact page ID");
   const privatePath = pagePath(pageId);
-  await expect(page).toHaveURL(`${origin}${privatePath}/editor`);
+  await expect(page.getByLabel("Display name")).toHaveValue("Field Notes");
 
   const guest = await browser.newContext();
   try {
