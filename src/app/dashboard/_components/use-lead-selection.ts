@@ -1,8 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 
 type Drag = { pointerId: number; start: number; end: number };
+
+function rowAt(table: HTMLTableSectionElement | null, y: number) {
+  if (!table) return;
+  const index = Array.from(table.rows).findIndex((row) => y < row.getBoundingClientRect().bottom);
+  return index < 0 ? table.rows.length - 1 : index;
+}
 
 export function useLeadSelection<T extends { id: string }>(rows: T[], disabled: boolean) {
   const [checked, setChecked] = useState<string[]>([]);
@@ -11,17 +17,10 @@ export function useLeadSelection<T extends { id: string }>(rows: T[], disabled: 
   const pointerY = useRef<number | null>(null);
   const dragging = Boolean(drag);
 
-  function rowAt(y: number) {
-    const table = body.current;
-    if (!table) return;
-    const index = Array.from(table.rows).findIndex((row) => y < row.getBoundingClientRect().bottom);
-    return index < 0 ? table.rows.length - 1 : index;
-  }
-
-  function extend(y: number) {
-    const end = rowAt(y);
+  const extend = useCallback((y: number) => {
+    const end = rowAt(body.current, y);
     if (end !== undefined) setDrag((current) => current && current.end !== end ? { ...current, end } : current);
-  }
+  }, []);
 
   useEffect(() => {
     if (!dragging) return;
@@ -35,7 +34,7 @@ export function useLeadSelection<T extends { id: string }>(rows: T[], disabled: 
       if (window.scrollY !== previous) extend(y);
     }, 25);
     return () => window.clearInterval(timer);
-  }, [dragging]);
+  }, [dragging, extend]);
 
   // Always derive the preview from the original selection so reversing the drag restores rows.
   function range(start: number, end: number) {
@@ -69,7 +68,7 @@ export function useLeadSelection<T extends { id: string }>(rows: T[], disabled: 
 
   function finish(event: PointerEvent<HTMLTableCellElement>) {
     if (drag?.pointerId !== event.pointerId) return;
-    setChecked([...range(drag.start, rowAt(event.clientY) ?? drag.end)]);
+    setChecked([...range(drag.start, rowAt(body.current, event.clientY) ?? drag.end)]);
     setDrag(undefined);
   }
 
