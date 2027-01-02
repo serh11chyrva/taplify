@@ -209,9 +209,12 @@ test("validates form versions and records a submission once", async ({ context }
 
     const destination = leadPath(items[0].id);
     const progress = page.getByRole("progressbar", { name: "Loading page" });
-    const navigation = Promise.withResolvers<void>();
+    let resumeNavigation!: () => void;
+    const navigationGate = new Promise<void>((resolve) => {
+      resumeNavigation = resolve;
+    });
     await page.route((url) => url.pathname === destination, async (route) => {
-      await navigation.promise;
+      await navigationGate;
       await route.continue();
     }, { times: 1 });
     try {
@@ -220,7 +223,7 @@ test("validates form versions and records a submission once", async ({ context }
       await expect(answer).toBeVisible();
       await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
     } finally {
-      navigation.resolve();
+      resumeNavigation();
     }
     await expect(page).toHaveURL((url) => url.pathname === destination && url.searchParams.get("read") === "read");
     await expect(progress).toBeHidden();
