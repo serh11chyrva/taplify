@@ -76,14 +76,28 @@ test("creates, publishes, archives, and restores a page", async ({ context, brow
     await visitor.reload();
     await expect(visitor.getByRole("heading", { name: "Field Notes", level: 2 })).toBeVisible();
 
-    await page.goto(`${privatePath}/settings`);
+    const tabs = page.getByRole("navigation", { name: "Page sections" }).getByRole("link");
+    const labels = await tabs.allTextContents();
+    await page.getByRole("button", { name: "Open navigation" }).click();
+    const drawer = page.getByRole("dialog", { name: "Dashboard navigation" });
+    const sections = drawer.getByRole("group", { name: "Field Notes sections" });
+    await expect(sections.getByRole("link")).toHaveText(labels);
+    await expect(sections.getByRole("link", { name: "Editor" })).toHaveAttribute("aria-current", "page");
+    await sections.getByRole("link", { name: "Settings" }).click();
+    await expect(drawer).not.toBeVisible();
+    await expect(page).toHaveURL(`${origin}${privatePath}/settings`);
     await page.getByRole("button", { name: "Archive page", exact: true }).click();
     await page.getByLabel("Type the page name to confirm").fill("Field Notes");
     await page.getByRole("button", { name: "Confirm archive" }).click();
     await expect(page.getByRole("button", { name: "Restore draft" })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const sidebar = page.getByRole("complementary").getByRole("group", { name: "Field Notes sections" });
+    await expect(sidebar.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+    await expect(sidebar.getByRole("link", { name: "Editor" })).toHaveCount(0);
     expect((await guest.request.get(`${origin}/p/${slug}`)).status()).toBe(404);
     await page.getByRole("button", { name: "Restore draft" }).click();
     await expect(page.getByRole("button", { name: "Archive page", exact: true })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: "Editor" })).toBeVisible();
     await expect(page.getByLabel("Public URL")).toHaveValue(`${origin}/p/${slug}`);
   } finally {
     await guest.close();
@@ -188,6 +202,8 @@ test("validates form versions and records a submission once", async ({ context }
     if (!box) throw new Error("Expected a visible answer cell");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(page).toHaveURL((url) => url.pathname === `${leadsPath}/${items[0].id}` && url.searchParams.get("read") === "read");
+    const projects = page.getByRole("navigation", { name: "Projects" });
+    await expect(projects.getByRole("link", { name: "Leads" })).toHaveAttribute("aria-current", "page");
   });
 
   await test.step("Copy a visitor answer and offer an email reply", async () => {

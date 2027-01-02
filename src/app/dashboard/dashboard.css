@@ -48,6 +48,33 @@
   color: var(--foreground);
 }
 
+.dashboard-cookie-footer {
+  border-top: 1px solid transparent;
+  color: color-mix(in srgb, var(--muted-foreground) 75%, transparent);
+}
+
+@media (hover: hover) {
+  .dashboard-cookie-footer {
+    color: color-mix(in srgb, var(--muted-foreground) 45%, transparent);
+  }
+}
+
+.dashboard-cookie-footer:is(:hover, :focus-within) {
+  border-color: var(--border);
+  color: var(--muted-foreground);
+}
+
+.dashboard-cookie-footer > :is(a, button) {
+  color: inherit;
+  text-decoration: none;
+  transition: color 150ms;
+}
+
+.dashboard-cookie-footer > :is(a, button):is(:hover, :focus-visible) {
+  color: var(--foreground);
+  text-decoration: underline;
+}
+
 .dashboard-drawer {
   position: fixed;
   inset: 0 auto 0 0;

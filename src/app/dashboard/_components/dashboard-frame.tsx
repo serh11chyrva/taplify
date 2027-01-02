@@ -2,11 +2,12 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { ChartNoAxesColumnIncreasing, ChevronRight, CircleUserRound, Files, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Ellipsis, ChevronDown, Check, X } from "lucide-react";
 import { TaplifyIcon } from "@/app/_landing/taplify-icon";
 import { Button } from "@/components/ui/button";
 import { Popup } from "./popup";
+import { ActiveProjectContext, projectLinks, type ProjectNavigation } from "./page-tabs";
 import { CreateOrganization } from "./create-organization";
 import { SignOut } from "@/components/auth/sign-out";
 import { CookieFooter } from "@/components/cookies/cookie-footer";
@@ -31,8 +32,12 @@ export function DashboardFrame({ organization, organizations, account, projects,
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState("");
   const home = organizationPath(organization.id);
-  const pageId = pathname.startsWith(`${home}/pages/`) ? pathname.split("/")[4] : undefined;
-  const page = projects.find((item) => item.id === pageId);
+  const { pageId } = useParams<{ pageId?: string }>();
+  const [activeProject, setActiveProject] = useState<ProjectNavigation | null>(null);
+  const active = activeProject?.id === pageId ? activeProject : null;
+  const recent = projects.find((item) => item.id === pageId);
+  const page = active ?? recent;
+  const sidebarProjects = active && !recent ? [active, ...projects] : projects;
   const current = page?.name ?? (pathname.endsWith("/account") ? "Account settings" : pathname.endsWith("/settings") ? "Settings" :
     pathname.endsWith("/analytics") ? "Analytics" : pathname.endsWith("/new") ? "New page" : "Dashboard");
 
@@ -53,7 +58,7 @@ export function DashboardFrame({ organization, organizations, account, projects,
 
   function navigation(compact: boolean) {
     return (
-      <div className="flex min-h-full flex-col gap-6 p-3">
+      <div className={cn("flex min-h-full flex-col gap-6", compact ? "p-2" : "p-3")}>
         <Link href="/dashboard" prefetch={false} className="flex h-10 items-center gap-2.5 px-2 font-black italic" aria-label="Taplify dashboard" onClick={() => mobileMenu.current?.close()}>
           <TaplifyIcon className="size-6 shrink-0" />{compact ? null : "taplify"}
         </Link>
@@ -68,15 +73,27 @@ export function DashboardFrame({ organization, organizations, account, projects,
             <ChartNoAxesColumnIncreasing size={16} aria-hidden="true" /><span className={compact ? "sr-only" : ""}>Analytics</span>
           </Link>}
         </nav>
-        {projects.length > 0 && (
+        {sidebarProjects.length > 0 && (
           <nav aria-label="Projects" className="grid gap-1 border-t pt-3">
             {!compact && <p className="px-2 pb-1 text-xs text-muted-foreground">Projects</p>}
-            {projects.map((project) => (
-              <Link key={project.id} href={`${pagePath(organization.id, project.id)}/focus`} aria-current={project.id === pageId ? "true" : undefined}
-                title={compact ? project.name : undefined} className="dashboard-nav-link" onClick={() => mobileMenu.current?.close()}>
-                <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded border bg-muted text-xs">{project.name.slice(0, 1).toUpperCase()}</span>
-                <span className={compact ? "sr-only" : "truncate"}>{project.name}</span>
-              </Link>
+            {sidebarProjects.map((project) => (
+              <div key={project.id} className="grid min-w-0 gap-1">
+                <Link href={`${pagePath(organization.id, project.id)}/focus`} aria-current={project.id === pageId ? "true" : undefined}
+                  title={compact ? project.name : undefined} className="dashboard-nav-link min-w-0" onClick={() => mobileMenu.current?.close()}>
+                  <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded border bg-muted text-xs">{project.name.slice(0, 1).toUpperCase()}</span>
+                  <span className={compact ? "sr-only" : "truncate"}>{project.name}</span>
+                </Link>
+                {active?.id === project.id && (
+                  <div role="group" aria-label={`${project.name} sections`} className={cn("grid gap-0.5", !compact && "ml-4 border-l pl-2")}>
+                    {projectLinks(active, pathname).map(({ href, label, Icon, current }) => (
+                      <Link key={href} href={href} aria-current={current ? "page" : undefined}
+                        className="dashboard-nav-link" title={compact ? label : undefined} onClick={() => mobileMenu.current?.close()}>
+                        <Icon size={15} aria-hidden="true" /><span className={compact ? "sr-only" : ""}>{label}</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             ))}
           </nav>
         )}
@@ -97,7 +114,7 @@ export function DashboardFrame({ organization, organizations, account, projects,
   return (
     <div className="dashboard-theme flex min-h-dvh bg-background text-foreground lg:gap-3 lg:p-2.5" lang="en">
       <aside className={cn("sticky top-2.5 hidden h-[calc(100dvh-1.25rem)] shrink-0 lg:block", collapsed ? "w-14" : "w-52")}>
-        <div className={cn("h-full", !collapsed && "overflow-y-auto")}>{navigation(collapsed)}</div>
+        <div className="h-full overflow-y-auto">{navigation(collapsed)}</div>
       </aside>
       <dialog ref={mobileMenu} className="dashboard-drawer" aria-label="Dashboard navigation"
         onClick={(event) => { if (event.target === event.currentTarget) mobileMenu.current?.close(); }}>
@@ -127,8 +144,10 @@ export function DashboardFrame({ organization, organizations, account, projects,
           </span>
         </header>
         {error && <p role="alert" className="px-4 py-2 text-sm text-danger">{error}</p>}
-        <main id="dashboard-content" className="mx-auto min-h-[70vh] max-w-7xl px-4 py-8 lg:px-9 lg:py-10">{children}</main>
-        <CookieFooter className="mx-4 border-t py-4 text-muted-foreground lg:mx-9" />
+        <main id="dashboard-content" className="mx-auto min-h-[70vh] max-w-7xl px-4 py-8 lg:px-9 lg:py-10">
+          <ActiveProjectContext.Provider value={setActiveProject}>{children}</ActiveProjectContext.Provider>
+        </main>
+        <CookieFooter className="dashboard-cookie-footer mx-4 py-4 text-xs lg:mx-9" />
       </div>
     </div>
   );
