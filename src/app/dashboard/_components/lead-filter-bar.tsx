@@ -4,7 +4,7 @@ import { useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { leadStatusLabels, type LeadFilters } from "@/lib/dashboard/leads";
+import { leadSearchField, leadStatusLabels, type LeadFilters } from "@/lib/dashboard/leads";
 import { LeadChoiceMenu } from "./lead-choice-menu";
 import { Popup } from "./popup";
 
@@ -108,13 +108,27 @@ function DateFilter({ name, label, initial = "", today }: {
   );
 }
 
+// Keep the browser's form history separate while preserving the public search parameter.
+function bindSearchParameter(form: HTMLFormElement | null) {
+  if (!form) return;
+  function normalize({ formData }: FormDataEvent) {
+    const search = formData.get(leadSearchField);
+    if (typeof search !== "string") return;
+    formData.delete(leadSearchField);
+    formData.set("search", search);
+  }
+  form.addEventListener("formdata", normalize);
+  return () => form.removeEventListener("formdata", normalize);
+}
+
 export function LeadFilterBar({ base, filters, hasFilters, today }: {
   base: string; filters: LeadFilters; hasFilters: boolean; today: string;
 }) {
   return (
-    <form action={base} className="flex flex-wrap items-end gap-3 rounded-xl border bg-surface p-3">
+    <form ref={bindSearchParameter} action={base} className="flex flex-wrap items-end gap-3 rounded-xl border bg-surface p-3">
       <label className="grid min-w-0 grow-[2] basis-52 gap-1 text-xs text-muted-foreground">Search
-        <input type="search" className="dashboard-input h-10" name="search" placeholder="Search answers…" maxLength={100} defaultValue={filters.search} />
+        <input type="search" id={leadSearchField} name={leadSearchField} autoComplete="on"
+          className="dashboard-input h-10" placeholder="Search answers…" maxLength={100} defaultValue={filters.search} />
       </label>
       <ChoiceFilter name="status" label="Status" initial={filters.status} options={statusOptions} />
       <ChoiceFilter name="read" label="Read state" initial={filters.read} options={readOptions} />

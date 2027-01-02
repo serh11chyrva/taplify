@@ -53,11 +53,14 @@ export function utcDate(value: unknown) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : undefined;
 }
 
+export const leadSearchField = "taplify-leads-search";
+
 export function leadFilters(query: DashboardSearch): LeadFilters {
+  const search = query.search ?? query[leadSearchField];
   const status = leadStatus.safeParse(query.status);
   const page = Number(typeof query.page === "string" ? query.page : 1);
   return {
-    search: typeof query.search === "string" ? query.search.trim().slice(0, 100) : "",
+    search: typeof search === "string" ? search.trim().slice(0, 100) : "",
     status: status.success ? status.data : undefined,
     read: query.read === "read" || query.read === "unread" ? query.read : undefined,
     from: utcDate(query.from), to: utcDate(query.to),

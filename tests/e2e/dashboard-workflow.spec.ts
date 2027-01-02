@@ -166,6 +166,9 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(timestamp).toHaveAttribute("datetime", items[0].submittedAt);
     await expect(timestamp).toHaveAttribute("title", / UTC$/);
 
+    const search = page.getByRole("searchbox", { name: "Search", exact: true });
+    await expect(search).toHaveAttribute("name", "taplify-leads-search");
+    await search.fill("visitor@example.test");
     await page.getByRole("button", { name: "Status: Not archived" }).click();
     await page.getByRole("button", { name: "In Progress", exact: true }).click();
     await page.getByRole("button", { name: "Read state: All inquiries" }).click();
@@ -175,6 +178,7 @@ test("validates form versions and records a submission once", async ({ context }
     await page.getByRole("button", { name: "Today", exact: true }).click();
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect(page).toHaveURL(({ searchParams }) =>
+      searchParams.get("search") === "visitor@example.test" && !searchParams.has("taplify-leads-search") &&
       searchParams.get("status") === "in_progress" && searchParams.get("read") === "read" &&
       /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get("to") ?? ""));
 
