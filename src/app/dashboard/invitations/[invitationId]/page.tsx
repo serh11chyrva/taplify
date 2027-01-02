@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/dashboard/_components/dashboard-link";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { InvitationAcceptance } from "@/app/dashboard/_components/invitation-acceptance";

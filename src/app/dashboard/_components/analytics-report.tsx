@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./dashboard-link";
 import { ArrowUpRight, ChartNoAxesColumnIncreasing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { emptyTraffic, type AnalyticsReport as Report } from "@/lib/dashboard/analytics";

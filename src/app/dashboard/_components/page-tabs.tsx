@@ -1,7 +1,7 @@
 "use client";
 
 import { ChartNoAxesColumnIncreasing, Focus, Inbox, Pencil, Settings } from "lucide-react";
-import Link from "next/link";
+import Link from "./dashboard-link";
 import { usePathname } from "next/navigation";
 
 const sections = {

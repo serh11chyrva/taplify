@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "./dashboard-link";
 import { Files, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { directoryFilters, PageStatus, PageSummary } from "@/lib/dashboard/pages";

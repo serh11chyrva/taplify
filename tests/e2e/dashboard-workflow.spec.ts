@@ -206,8 +206,24 @@ test("validates form versions and records a submission once", async ({ context }
     await answer.scrollIntoViewIfNeeded();
     const box = await answer.boundingBox();
     if (!box) throw new Error("Expected a visible answer cell");
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page).toHaveURL((url) => url.pathname === leadPath(items[0].id) && url.searchParams.get("read") === "read");
+
+    const destination = leadPath(items[0].id);
+    const progress = page.getByRole("progressbar", { name: "Loading page" });
+    const navigation = Promise.withResolvers<void>();
+    await page.route((url) => url.pathname === destination, async (route) => {
+      await navigation.promise;
+      await route.continue();
+    }, { times: 1 });
+    try {
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(progress).toBeVisible();
+      await expect(answer).toBeVisible();
+      await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+    } finally {
+      navigation.resolve();
+    }
+    await expect(page).toHaveURL((url) => url.pathname === destination && url.searchParams.get("read") === "read");
+    await expect(progress).toBeHidden();
     await page.getByRole("button", { name: "Expand sidebar" }).click();
     const projects = page.getByRole("navigation", { name: "Projects" });
     await expect(projects.getByRole("link", { name: "Leads" })).toHaveAttribute("aria-current", "page");

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type KeyboardEvent } from "react";
-import Link from "next/link";
+import Link from "./dashboard-link";
 import { CalendarDays, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { leadSearchField, leadStatusLabels, type LeadFilters } from "@/lib/dashboard/leads";

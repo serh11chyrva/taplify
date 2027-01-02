@@ -111,3 +111,39 @@
 }
 
 .dashboard-popup { position: fixed; inset: auto; margin: 0; width: min(17rem, calc(100vw - 1rem)); max-height: min(70dvh, 32rem); overflow: auto; padding: 0.5rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); color: var(--foreground); box-shadow: 0 12px 36px #0008; }
+
+.dashboard-progress {
+  position: fixed;
+  z-index: 100;
+  inset: 0 0 auto;
+  height: 2px;
+  pointer-events: none;
+  visibility: hidden;
+  animation: dashboard-progress-show 0s 150ms forwards;
+}
+
+.dashboard-progress::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: #f3f3f5;
+}
+
+@keyframes dashboard-progress-show {
+  to { visibility: visible; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-progress { overflow: hidden; }
+
+  .dashboard-progress::before {
+    width: 40%;
+    background: linear-gradient(90deg, transparent, #f3f3f5 55%, #f3f3f5 85%, transparent);
+    animation: dashboard-progress-slide 1.2s ease-in-out 150ms infinite;
+  }
+
+  @keyframes dashboard-progress-slide {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+  }
+}

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/dashboard/_components/dashboard-link";
 import { ArrowLeft, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LeadNoteForm, LeadNoteItem } from "@/app/dashboard/_components/lead-note-form";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/dashboard/_components/dashboard-link";
 import { Button } from "@/components/ui/button";
 import { PageRenderer } from "@/components/pages/page-renderer";
 import { pagePath } from "@/lib/dashboard/paths";

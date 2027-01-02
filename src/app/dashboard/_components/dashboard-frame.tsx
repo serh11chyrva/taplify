@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
+import Link from "./dashboard-link";
 import { usePathname } from "next/navigation";
 import { ChartNoAxesColumnIncreasing, ChevronRight, CircleUserRound, Files, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Ellipsis, ChevronDown, Check, X } from "lucide-react";
 import { TaplifyIcon } from "@/app/_landing/taplify-icon";
