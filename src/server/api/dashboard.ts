@@ -18,7 +18,7 @@ import { loadAnalytics } from "@/server/dashboard/analytics";
 import { createDraft, listPages, readDraft, saveDraft } from "@/server/dashboard/pages";
 import { privateImage, uploadImage } from "@/server/dashboard/media";
 import { archivePage, publishPage, restorePage, unpublishPage } from "@/server/dashboard/publication";
-import { addLeadNote, changeLeadNote, listLeads, readLead, removeLead, updateLead, updateLeadStatuses } from "@/server/dashboard/leads";
+import { addLeadNote, changeLeadNote, listLeads, readLead, removeLead, removeLeads, updateLead, updateLeads } from "@/server/dashboard/leads";
 import { leadColumns, leadExport, setLeadColumns } from "@/server/dashboard/lead-columns";
 import { createInvitation, listInvitations, revokeInvitation } from "@/server/dashboard/invitations";
 import { listMembers, removeMember, setMemberRole } from "@/server/dashboard/members";
@@ -151,11 +151,14 @@ dashboardApi.post("/:organizationId/pages/:pageId/restore", async (c) => c.json(
 dashboardApi.get("/:organizationId/pages/:pageId/leads", async (c) => c.json(await listLeads(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), leadFilters(c.req.query()),
 )));
-dashboardApi.patch("/:organizationId/pages/:pageId/leads", async (c) => c.json(await updateLeadStatuses(
+dashboardApi.patch("/:organizationId/pages/:pageId/leads", async (c) => c.json(await updateLeads(
+  c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), await jsonBody(c.req.raw),
+)));
+dashboardApi.delete("/:organizationId/pages/:pageId/leads", async (c) => c.json(await removeLeads(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), await jsonBody(c.req.raw),
 )));
 dashboardApi.get("/:organizationId/pages/:pageId/leads/export", (c) => leadExport(
-  c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), leadFilters(c.req.query()), c.req.query("format"),
+  c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"), leadFilters(c.req.query()), c.req.query("format"), c.req.query("ids"),
 ));
 dashboardApi.get("/:organizationId/pages/:pageId/lead-columns", async (c) => c.json(await leadColumns(
   c.get("userId"), c.req.param("organizationId"), c.req.param("pageId"),

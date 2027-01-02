@@ -422,6 +422,11 @@ test("validates form versions and records a submission once", async ({ context }
       data: { ids: [items[0].id, randomUUID()], status: "archived" },
     });
     expect(stale.status()).toBe(409);
+    const staleDelete = await context.request.delete(`${route}/leads`, { data: { ids: [items[0].id, randomUUID()] } });
+    expect(staleDelete.status()).toBe(409);
+    expect((await context.request.get(`${route}/leads/export?ids=invalid`)).status()).toBe(422);
+    const selected = await context.request.get(`${route}/leads/export?format=json&ids=${items[0].id}`);
+    expect(await selected.json()).toMatchObject([{ id: items[0].id }]);
     expect(await (await context.request.get(leadUrl)).json()).toMatchObject({ status: "in_progress" });
 
     const table = page.getByRole("table", { name: "Page inquiries" });
@@ -650,6 +655,10 @@ test("verifies invitation recipients, enforces roles, and revokes access", async
     expect((await editor.request.get(`${pageEndpoint}/leads`)).status()).toBe(403);
     const archive = { data: { ids: [teamLead._id], status: "archived" } };
     expect((await editor.request.patch(`${pageEndpoint}/leads`, archive)).status()).toBe(403);
+    const selection = { ids: [teamLead._id] };
+    expect((await operator.request.patch(`${pageEndpoint}/leads`, { data: { ...selection, read: true } })).status()).toBe(200);
+    expect((await operator.request.delete(`${pageEndpoint}/leads`, { data: selection })).status()).toBe(403);
+    expect((await operator.request.get(`${pageEndpoint}/leads/export?ids=${teamLead._id}`)).status()).toBe(403);
     expect((await operator.request.patch(`${pageEndpoint}/leads`, archive)).status()).toBe(200);
     const missingNotes = `${pageEndpoint}/leads/${randomUUID()}/notes`;
     expect((await editor.request.post(missingNotes, { data: { text: "Test" } })).status()).toBe(403);

@@ -8,7 +8,7 @@ import { getLeadColumnsModel } from "@/server/db/models/lead-columns";
 import type { TaplifyPage } from "@/server/db/models/page";
 import { DashboardError, validate } from "./errors";
 import { leadWorkbook } from "./lead-workbook";
-import { leadDto, leadQuery, requireInbox } from "./leads";
+import { leadDto, leadQuery, leadSelection, requireInbox } from "./leads";
 
 async function availableColumns(organizationId: string, pageId: string, page: TaplifyPage): Promise<LeadColumn[]> {
   const historic = await getLeadModel().aggregate<{ _id: string; label: string }>([
@@ -77,11 +77,14 @@ const exportTypes = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 
-export async function leadExport(userId: string, organizationId: string, pageId: string, filters: LeadFilters, rawFormat = "csv") {
+export async function leadExport(userId: string, organizationId: string, pageId: string, filters: LeadFilters, rawFormat = "csv", rawIds?: string) {
   const { page } = await requireInbox(userId, organizationId, pageId, "leads:export");
   const format = validate(z.enum(["csv", "json", "xlsx"]), rawFormat);
+  const query = rawIds === undefined
+    ? leadQuery(organizationId, pageId, filters)
+    : { organizationId, pageId, _id: { $in: validate(leadSelection, rawIds.split(",")) } };
   const columns = format === "json" ? [] : await availableColumns(organizationId, pageId, page);
-  const cursor = getLeadModel().find(leadQuery(organizationId, pageId, filters)).sort({ submittedAt: -1, _id: 1 }).lean().cursor();
+  const cursor = getLeadModel().find(query).sort({ submittedAt: -1, _id: 1 }).lean().cursor();
   const encoder = new TextEncoder();
   const line = (values: string[]) => encoder.encode(`${values.map(csvCell).join(",")}\r\n`);
   let workbook: ReturnType<typeof leadWorkbook> | undefined;

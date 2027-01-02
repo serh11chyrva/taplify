@@ -13,7 +13,7 @@ import { requirePage } from "./pages";
 import { formPublicationDate, formVersionHash } from "./publication";
 
 const inboxPageSize = 25;
-const statusUpdate = z.object({ ids: z.array(resourceId).min(1).max(inboxPageSize), status: leadStatus });
+export const leadSelection = z.array(resourceId).min(1).max(inboxPageSize).transform((ids) => [...new Set(ids)]);
 const noteInput = z.object({ text: z.string().trim().min(1, "Enter a note.").max(leadNoteMaxLength) });
 const leadPatch = z.object({ status: leadStatus.optional(), read: z.boolean().optional() })
   .refine((patch) => patch.status !== undefined || patch.read !== undefined, "Choose a change to save.");
@@ -119,31 +119,48 @@ export async function changeLeadNote(
   return { updated: true };
 }
 
-export async function updateLeadStatuses(userId: string, organizationId: string, pageId: string, input: unknown) {
+function leadChanges({ read, status }: z.infer<typeof leadPatch>) {
+  return {
+    ...(status ? { status } : {}),
+    ...(read !== undefined ? { readAt: read ? { $ifNull: ["$readAt", new Date()] } : null } : {}),
+  };
+}
+
+function requireCompleteSelection(count: number, ids: string[]) {
+  if (count !== ids.length) {
+    throw new DashboardError(409, "SELECTION_CHANGED", "Some inquiries are no longer available. Reload the list and try again.");
+  }
+}
+
+export async function updateLeads(userId: string, organizationId: string, pageId: string, input: unknown) {
   await requireInbox(userId, organizationId, pageId);
-  const { ids, status } = validate(statusUpdate, input);
-  const uniqueIds = [...new Set(ids)];
+  const patch = validate(leadPatch.safeExtend({ ids: leadSelection }), input);
   const mongoose = await connectMongoose();
   return mongoose.connection.transaction(async (session) => {
     const result = await getLeadModel().updateMany(
-      { organizationId, pageId, _id: { $in: uniqueIds } },
-      { $set: { status } },
-      { session },
+      { organizationId, pageId, _id: { $in: patch.ids } },
+      [{ $set: leadChanges(patch) }],
+      { session, updatePipeline: true },
     );
-    if (result.matchedCount !== uniqueIds.length) {
-      throw new DashboardError(409, "SELECTION_CHANGED", "Some inquiries are no longer available. Reload the list and try again.");
-    }
+    requireCompleteSelection(result.matchedCount, patch.ids);
     return { updated: result.modifiedCount };
+  });
+}
+
+export async function removeLeads(userId: string, organizationId: string, pageId: string, input: unknown) {
+  await requireInbox(userId, organizationId, pageId, "leads:delete");
+  const { ids } = validate(z.object({ ids: leadSelection }), input);
+  const mongoose = await connectMongoose();
+  return mongoose.connection.transaction(async (session) => {
+    const result = await getLeadModel().deleteMany({ organizationId, pageId, _id: { $in: ids } }, { session });
+    requireCompleteSelection(result.deletedCount, ids);
+    return { deleted: result.deletedCount };
   });
 }
 
 export async function updateLead(userId: string, organizationId: string, pageId: string, leadId: string, input: unknown) {
   await requireInbox(userId, organizationId, pageId);
-  const { read, status } = validate(leadPatch, input);
-  const changes = {
-    ...(status ? { status } : {}),
-    ...(read !== undefined ? { readAt: read ? { $ifNull: ["$readAt", new Date()] } : null } : {}),
-  };
+  const changes = leadChanges(validate(leadPatch, input));
   const record = await getLeadModel().findOneAndUpdate(
     leadKey(organizationId, pageId, leadId), [{ $set: changes }],
     { returnDocument: "after", updatePipeline: true },
