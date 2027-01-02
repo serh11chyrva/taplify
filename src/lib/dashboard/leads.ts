@@ -33,6 +33,24 @@ export const systemLeadColumns: LeadColumn[] = [
   { key: "formVersion", label: "Form version" },
 ];
 
+export function maskLeadContacts(lead: Lead): Lead {
+  const answers = lead.answers.map((answer) => {
+    const { kind, value } = answer;
+    if (typeof value !== "string") return answer;
+    if (kind === "email") {
+      const at = value.lastIndexOf("@");
+      const masked = at > 0 ? `${at > 1 ? value[0] : ""}***${value.slice(at)}` : "***";
+      return { ...answer, value: masked };
+    }
+    if (kind === "phone") {
+      // Preserve formatting and the last two digits.
+      return { ...answer, value: value.replace(/\d(?=(?:\D*\d){2})/g, "*") };
+    }
+    return answer;
+  });
+  return { ...lead, answers };
+}
+
 export function leadColumnValue(lead: Lead, key: string) {
   switch (key) {
     case "status": return leadStatusLabels[lead.status];

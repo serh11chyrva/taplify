@@ -35,22 +35,24 @@ export async function leadColumns(userId: string, organizationId: string, pageId
   ]);
   const lookup = new Map(available.map((column) => [column.key, column]));
   const automatic = ["status", "submittedAt", ...available.filter((column) => column.key.startsWith("answer:")).slice(0, 3).map((column) => column.key)];
-  const selected = preference ? preference.columns.filter((key) => lookup.has(key)) : automatic;
+  const selected = preference?.columns?.filter((key) => lookup.has(key)) ?? automatic;
   const order = new Set([...(preference?.order ?? selected), ...lookup.keys()]);
   const ordered = [...order].flatMap((key) => lookup.get(key) ?? []);
-  return { available: ordered, selected, automatic: !preference };
+  return { available: ordered, selected, automatic: !preference?.columns, maskSensitive: preference?.maskSensitive ?? false };
 }
 
 export async function setLeadColumns(userId: string, organizationId: string, pageId: string, raw: unknown) {
   const { page } = await requireInbox(userId, organizationId, pageId);
   const columnKey = z.string().max(48);
-  const { columns, order } = validate(z.object({
+  const { columns, order, maskSensitive } = validate(z.object({
+    maskSensitive: z.boolean().optional(),
     columns: z.array(columnKey).max(100).nullable(),
     order: z.array(columnKey).optional(),
   }), raw);
   const key = { organizationId, pageId, userId };
   if (!columns) {
-    await getLeadColumnsModel().deleteOne(key);
+    // Restoring the column layout should not reveal previously masked contacts.
+    await getLeadColumnsModel().updateOne(key, { $unset: { columns: 1, order: 1 } });
     return { saved: true };
   }
   const available = new Set((await availableColumns(organizationId, pageId, page)).map((column) => column.key));
@@ -60,7 +62,10 @@ export async function setLeadColumns(userId: string, organizationId: string, pag
   }
   const visible = new Set(columns);
   await getLeadColumnsModel().updateOne(key, {
-    $set: { columns: ordered.filter((column) => visible.has(column)), order: ordered },
+    $set: {
+      columns: ordered.filter((column) => visible.has(column)), order: ordered,
+      ...(maskSensitive !== undefined && { maskSensitive }),
+    },
     $setOnInsert: key,
   }, { upsert: true });
   return { saved: true };

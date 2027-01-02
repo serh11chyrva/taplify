@@ -16,8 +16,8 @@ function dropIndex(list: HTMLUListElement, y: number) {
   return Math.max(0, Math.min(index, list.childElementCount - 1));
 }
 
-export function LeadColumnPicker({ api, available, selected, automatic }: {
-  api: string; available: LeadColumn[]; selected: string[]; automatic: boolean;
+export function LeadColumnPicker({ api, available, selected, automatic, maskSensitive }: {
+  api: string; available: LeadColumn[]; selected: string[]; automatic: boolean; maskSensitive: boolean;
 }) {
   const router = useRouter();
   const popup = useRef<HTMLDetailsElement>(null);
@@ -25,6 +25,7 @@ export function LeadColumnPicker({ api, available, selected, automatic }: {
   const pointerY = useRef(0);
   const [order, setOrder] = useState(available);
   const [visible, setVisible] = useState(() => new Set(selected));
+  const [masked, setMasked] = useState(maskSensitive);
   const [drag, setDrag] = useState<Drag>();
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; error?: boolean }>();
@@ -78,7 +79,7 @@ export function LeadColumnPicker({ api, available, selected, automatic }: {
     const keys = order.map((column) => column.key);
     try {
       await dashboardRequest(api, jsonRequest("PUT", reset ? { columns: null } : {
-        columns: keys.filter((key) => visible.has(key)), order: keys,
+        columns: keys.filter((key) => visible.has(key)), order: keys, maskSensitive: masked,
       }));
       setFeedback({ message: reset ? "Automatic columns restored." : "Columns saved." });
       router.refresh();
@@ -155,6 +156,18 @@ export function LeadColumnPicker({ api, available, selected, automatic }: {
             );
           })}
         </ul>
+        <label className="flex cursor-pointer items-center justify-between gap-3 px-1">
+          <span className="grid gap-0.5">
+            <span className="text-sm font-medium">Hide sensitive data</span>
+            <span className="text-xs text-muted-foreground">Mask emails and phone numbers in this table only.</span>
+          </span>
+          <input type="checkbox" role="switch" aria-label="Hide sensitive data" checked={masked} disabled={pending}
+            onChange={(event) => { setMasked(event.target.checked); setFeedback(undefined); }}
+            className="h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full border bg-muted p-0.5
+              before:block before:size-3.5 before:rounded-full before:bg-muted-foreground before:transition-transform
+              checked:bg-primary checked:before:translate-x-4 checked:before:bg-primary-foreground
+              focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 forced-colors:appearance-auto" />
+        </label>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button type="button" size="sm" variant="ghost" disabled={pending || automatic} onClick={() => void save(true)}>Reset to automatic</Button>
           <Button type="button" size="sm" disabled={pending} onClick={() => void save()}>Save columns</Button>

@@ -339,12 +339,18 @@ test("validates form versions and records a submission once", async ({ context }
     await list.getByRole("button", { name: /^Reorder Read state,/ }).dragTo(rows.nth(1));
     await expect(rows.nth(1)).toHaveText("Read state");
     await list.getByRole("button", { name: "Show Source", pressed: false }).click();
+    const privacy = page.getByRole("switch", { name: "Hide sensitive data" });
+    await privacy.check();
     await page.getByRole("button", { name: "Save columns" }).click();
     await expect(page.getByRole("columnheader", { name: "Source" })).toBeVisible();
 
     await page.reload();
     await toggle.click();
     await expect(rows.nth(1)).toHaveText("Read state");
+    await expect(privacy).toBeChecked();
+    await expect(page.locator("tbody")).not.toContainText("visitor@example.test");
+    await expect(page.getByRole("link", { name: "v***@example.test", exact: true })).toBeVisible();
+    await expect(page.getByRole("cell", { name: "v***@example.test", exact: true })).toBeVisible();
     await expect(rows.nth(1).getByRole("button", { name: "Show Read state", pressed: false })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Read state" })).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Source" })).toBeVisible();
@@ -408,7 +414,7 @@ test("validates form versions and records a submission once", async ({ context }
     const archived = await context.request.get(`${route}/leads/export?format=json&status=archived`);
     expect(await archived.json()).toMatchObject([{ id, status: "archived" }]);
 
-    await page.getByRole("link", { name: "visitor@example.test", exact: true }).click();
+    await page.getByRole("link", { name: "v***@example.test", exact: true }).click();
     await expect(page).toHaveURL(`${origin}${leadPath(id)}?status=archived`);
     await inquiry.getByRole("button", { name: "Status: Archived" }).click();
     await inquiry.getByRole("button", { name: "In Progress", exact: true }).click();

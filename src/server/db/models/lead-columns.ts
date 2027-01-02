@@ -14,8 +14,10 @@ class LeadColumns {
   public pageId!: string;
   @prop({ type: () => String, required: true })
   public userId!: string;
-  @prop({ type: () => [String], required: true })
-  public columns!: string[];
+  @prop({ type: () => Boolean, default: false })
+  public maskSensitive?: boolean;
+  @prop({ type: () => [String], default: undefined })
+  public columns?: string[];
   @prop({ type: () => [String], default: undefined })
   public order?: string[];
 }

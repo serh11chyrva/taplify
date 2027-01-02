@@ -1,6 +1,6 @@
 import Link from "./dashboard-link";
 import { ChevronLeft, ChevronRight, Inbox } from "lucide-react";
-import { leadColumnValue, leadPageNumbers, leadQueryString, leadTitle, type Lead, type LeadColumn, type LeadFilters } from "@/lib/dashboard/leads";
+import { leadColumnValue, leadPageNumbers, leadQueryString, leadTitle, maskLeadContacts, type Lead, type LeadColumn, type LeadFilters } from "@/lib/dashboard/leads";
 import { LeadExportButton } from "./lead-export-button";
 import { LeadColumnPicker } from "./lead-column-picker";
 import { LeadFilterBar } from "./lead-filter-bar";
@@ -37,10 +37,11 @@ function LeadPagination({ base, filters, total, size, shown }: {
 }
 
 export function LeadInbox({ base, api, canExport, canDelete, columns, filters, items, size, total, unread }: {
-  base: string; api: string; canExport: boolean; canDelete: boolean; columns: { available: LeadColumn[]; selected: string[]; automatic: boolean };
+  base: string; api: string; canExport: boolean; canDelete: boolean; columns: { available: LeadColumn[]; selected: string[]; automatic: boolean; maskSensitive: boolean };
   filters: LeadFilters; items: Lead[]; size: number; total: number; unread: number;
 }) {
   const query = leadQueryString(filters);
+  const displayed = columns.maskSensitive ? items.map(maskLeadContacts) : items;
   const selected = columns.selected.flatMap((key) => columns.available.filter((column) => column.key === key));
   const hasFilters = Boolean(filters.search || filters.status || filters.read || filters.from || filters.to);
   return (
@@ -65,7 +66,7 @@ export function LeadInbox({ base, api, canExport, canDelete, columns, filters, i
       {items.length ? (
         <div className="overflow-clip rounded-xl border bg-surface">
           <LeadTable key={`${base}${query}`} query={query} endpoint={`${api}/leads`} columns={selected}
-            canDelete={canDelete} canExport={canExport} rows={items.map((lead) => ({
+            canDelete={canDelete} canExport={canExport} rows={displayed.map((lead) => ({
               id: lead.id, title: leadTitle(lead), status: lead.status, read: lead.readAt !== null,
               values: selected.map((column) => leadColumnValue(lead, column.key)),
             }))} />
