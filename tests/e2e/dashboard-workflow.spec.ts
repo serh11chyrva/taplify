@@ -266,7 +266,7 @@ test("validates form versions and records a submission once", async ({ context }
     expect(Date.parse(note.createdAt)).toBeGreaterThanOrEqual(Date.parse(details.submittedAt));
 
     const notes = page.getByRole("region", { name: "Internal notes" });
-    await notes.getByRole("textbox", { name: "Internal note" }).fill("Schedule a follow-up");
+    await notes.getByRole("textbox", { name: "Internal note" }).fill("Schedule a follow-up at https://example.test/meeting.");
     const [created] = await Promise.all([
       page.waitForResponse((result) => result.request().method() === "POST" && new URL(result.url()).pathname === endpoint),
       notes.getByRole("button", { name: "Add note" }).click(),
@@ -277,6 +277,13 @@ test("validates form versions and records a submission once", async ({ context }
     await page.reload();
     await expect(entries).toHaveCount(2);
     await expect(entries.first()).toContainText("Schedule a follow-up");
+    const link = entries.first().getByRole("button", { name: "https://example.test/meeting", exact: true });
+    await link.click();
+    const external = page.getByRole("dialog", { name: "Open external link?" });
+    await expect(external.getByRole("link", { name: "Open link" })).toHaveAttribute("href", "https://example.test/meeting");
+    await external.getByRole("button", { name: "Cancel" }).click();
+    await expect(external).toBeHidden();
+    await expect(link).toBeFocused();
     const original = entries.last();
     await expect(original).toContainText("Dashboard QA");
     await expect(original.locator("time")).toHaveAttribute("datetime", note.createdAt);

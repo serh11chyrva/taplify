@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { leadNoteMaxLength } from "@/lib/dashboard/leads";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
+import { LeadText } from "./lead-text";
 import { LeadDeleteDialog } from "./lead-delete-dialog";
 import { SubmittedTime } from "./submitted-time";
 
@@ -92,7 +93,7 @@ export function LeadNoteItem({ endpoint, note, isAuthor, isOwner }: {
       {editing ? (
         <NoteEditor endpoint={endpoint} edit={{ text: note.text, close: () => setEditing(false) }} />
       ) : (
-        <p className="whitespace-pre-wrap wrap-anywhere text-sm">{note.text}</p>
+        <div className="whitespace-pre-wrap wrap-anywhere text-sm"><LeadText value={note.text} /></div>
       )}
     </li>
   );

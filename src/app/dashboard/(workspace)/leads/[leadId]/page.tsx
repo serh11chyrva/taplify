@@ -2,6 +2,7 @@ import Link from "@/app/dashboard/_components/dashboard-link";
 import { ArrowLeft, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LeadNoteForm, LeadNoteItem } from "@/app/dashboard/_components/lead-note-form";
+import { LeadText } from "@/app/dashboard/_components/lead-text";
 import { LeadAnswers } from "@/app/dashboard/_components/lead-answers";
 import { SubmittedTime } from "@/app/dashboard/_components/submitted-time";
 import { LeadActions } from "@/app/dashboard/_components/lead-actions";
@@ -41,7 +42,7 @@ export default async function LeadPage({ params, searchParams }: {
             <h2 className="font-semibold">Submission details</h2>
             <dl className="grid gap-3 text-sm">
               <div><dt className="text-muted-foreground">Submitted</dt><dd><SubmittedTime value={lead.submittedAt} /></dd></div>
-              <div><dt className="text-muted-foreground">Source</dt><dd>{lead.source ?? "Unattributed"}</dd></div>
+              <div><dt className="text-muted-foreground">Source</dt><dd className="wrap-anywhere"><LeadText value={lead.source ?? "Unattributed"} /></dd></div>
               <div>
                 <dt className="text-muted-foreground">Form version</dt>
                 <dd className="flex flex-wrap items-baseline gap-x-1.5" title={`Version ${lead.formVersion}`}>

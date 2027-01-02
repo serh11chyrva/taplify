@@ -1,8 +1,9 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Copy, X } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import type { LeadAnswer } from "@/lib/dashboard/leads";
+import { LeadText } from "./lead-text";
 
 async function copyAnswer(text: string) {
   try {
@@ -22,19 +23,16 @@ export function LeadAnswers({ answers }: { answers: LeadAnswer[] }) {
           {answers.map((answer) => {
             const value = Array.isArray(answer.value) ? answer.value.join(", ") : answer.value;
             return (
-              <li key={answer.id} className="border-t">
-                <button type="button" onClick={() => void copyAnswer(value)}
-                  className="group grid w-full cursor-pointer gap-1 py-3 text-left wrap-anywhere focus-visible:outline-2">
-                  <span className="text-sm text-muted-foreground"><span className="sr-only">Copy </span>{answer.label}</span>
-                  <span className="whitespace-pre-wrap">
-                    {value}
-                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"
-                      className="ml-1.5 inline-block align-[-0.125em] text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100">
-                      <path d="M3.5 10.5h-2v-9h9v2" />
-                      <rect x="5.5" y="5.5" width="9" height="9" />
-                    </svg>
-                  </span>
-                </button>
+              <li key={answer.id} className="group relative grid gap-1 border-t py-3 wrap-anywhere">
+                <span className="text-sm text-muted-foreground">{answer.label}</span>
+                <div className="whitespace-pre-wrap">
+                  <LeadText value={value} />
+                  <button type="button" aria-label={`Copy ${answer.label} ${value}`} onClick={() => void copyAnswer(value)}
+                    className="ml-1.5 cursor-pointer align-[-0.125em] after:absolute after:inset-0 focus-visible:after:outline-2">
+                    <Copy size={15} aria-hidden="true"
+                      className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100" />
+                  </button>
+                </div>
               </li>
             );
           })}
