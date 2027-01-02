@@ -4,6 +4,7 @@ import { leadColumnValue, leadPageNumbers, leadQueryString, leadTitle, maskLeadC
 import { LeadExportButton } from "./lead-export-button";
 import { LeadColumnPicker } from "./lead-column-picker";
 import { LeadFilterBar } from "./lead-filter-bar";
+import { InboxUnread } from "./page-tabs";
 import { LeadTable } from "./lead-table";
 
 function LeadPagination({ base, filters, total, size, shown }: {
@@ -50,10 +51,7 @@ export function LeadInbox({ base, api, canExport, canDelete, columns, filters, i
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-3xl font-semibold tracking-tight">Leads</h1>
-            <span role="status" title="Unread inquiries outside the archive"
-              className="rounded-full border bg-muted px-2.5 py-1 text-xs font-medium tabular-nums">
-              {unread} unread
-            </span>
+            <InboxUnread count={unread} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">Inquiries from this page.</p>
         </div>

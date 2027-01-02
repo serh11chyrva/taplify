@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { draftSchema } from "@/lib/dashboard/draft";
@@ -49,6 +50,11 @@ function leadKey(organizationId: string, pageId: string, leadId: string) {
   return { _id: leadId, organizationId, pageId };
 }
 
+// Share a single count between the authorized project layout and inbox in each server render.
+export const countUnreadLeads = cache(async (organizationId: string, pageId: string) =>
+  getLeadModel().countDocuments({ organizationId, pageId, status: { $ne: "archived" }, readAt: null }).exec()
+);
+
 export async function listLeads(userId: string, organizationId: string, pageId: string, filters: LeadFilters) {
   await requireInbox(userId, organizationId, pageId);
   const size = inboxPageSize;
@@ -56,7 +62,7 @@ export async function listLeads(userId: string, organizationId: string, pageId: 
   const [items, total, unread] = await Promise.all([
     getLeadModel().find(query).sort({ submittedAt: -1, _id: 1 }).skip((filters.page - 1) * size).limit(size).lean(),
     getLeadModel().countDocuments(query),
-    getLeadModel().countDocuments({ organizationId, pageId, status: { $ne: "archived" }, readAt: null }),
+    countUnreadLeads(organizationId, pageId),
   ]);
   return { items: items.map(leadDto), total, unread, size };
 }

@@ -7,7 +7,7 @@ import { ChartNoAxesColumnIncreasing, ChevronRight, CircleUserRound, Files, Layo
 import { TaplifyIcon } from "@/app/_landing/taplify-icon";
 import { Button } from "@/components/ui/button";
 import { Popup } from "./popup";
-import { projectLinks, type ProjectNavigation } from "./page-tabs";
+import { NavigationUnread, projectLinks, UnreadBadge, type ProjectNavigation } from "./page-tabs";
 import { CreateOrganization } from "./create-organization";
 import { SignOut } from "@/components/auth/sign-out";
 import { CookieFooter } from "@/components/cookies/cookie-footer";
@@ -97,10 +97,11 @@ export function DashboardFrame({ organization, organizations, account, projects,
                 </Link>
                 {active?.id === project.id && (
                   <div role="group" aria-label={`${project.name} sections`} className={cn("grid gap-0.5", !compact && "ml-4 border-l pl-2")}>
-                    {projectLinks(active, pathname).map(({ href, label, Icon, current }) => (
+                    {projectLinks(active, pathname).map(({ href, label, Icon, current, unread }) => (
                       <Link key={href} href={href} aria-current={current ? "page" : undefined}
-                        className="dashboard-nav-link" title={compact ? label : undefined} onClick={() => mobileMenu.current?.close()}>
+                        className="dashboard-nav-link relative" title={compact ? label : undefined} onClick={() => mobileMenu.current?.close()}>
                         <Icon size={15} aria-hidden="true" /><span className={compact ? "sr-only" : ""}>{label}</span>
+                        <UnreadBadge count={unread} compact={compact} />
                       </Link>
                     ))}
                   </div>
@@ -157,7 +158,7 @@ export function DashboardFrame({ organization, organizations, account, projects,
         </header>
         {error && <p role="alert" className="px-4 py-2 text-sm text-danger">{error}</p>}
         <main id="dashboard-content" className="mx-auto min-h-[70vh] max-w-7xl px-4 py-8 lg:px-9 lg:py-10">
-          {children}
+          <NavigationUnread.Provider value={active?.unread}>{children}</NavigationUnread.Provider>
         </main>
         <CookieFooter className="dashboard-cookie-footer mx-4 py-4 text-xs lg:mx-9" />
       </div>

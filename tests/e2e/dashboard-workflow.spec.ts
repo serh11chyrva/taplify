@@ -180,6 +180,13 @@ test("validates form versions and records a submission once", async ({ context }
   expect(details.formHash).toMatch(/^[0-9a-f]{7}$/);
   expect(Date.parse(details.formPublishedAt)).toBeLessThanOrEqual(Date.parse(details.submittedAt));
   const leadsPath = `${pagePath(pageId)}/leads`;
+  async function expectUnreadBadges(count: number) {
+    for (const name of ["Projects", "Page sections"]) {
+      const link = page.getByRole("navigation", { name }).getByRole("link", { name: /^Leads/ });
+      if (count) await expect(link.getByText(String(count), { exact: true })).toBeVisible();
+      else await expect(link).toHaveAccessibleName("Leads");
+    }
+  }
   await test.step("Filter leads and open a row outside the inquiry link", async () => {
     await page.goto(leadsPath);
     await expect(page.getByText("0 unread", { exact: true })).toBeVisible();
@@ -432,6 +439,7 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(table.getByRole("button", { name: "Status: Closed" })).toBeVisible();
     await expect(page).toHaveURL(`${origin}${leadsPath}`);
     await expect(page.getByText("1 unread", { exact: true })).toBeVisible();
+    await expectUnreadBadges(1);
     const closed = await context.request.get(`${route}/leads?status=closed`);
     expect(await closed.json()).toMatchObject({ total: 1, items: [{ status: "closed", readAt: null }] });
   });
@@ -469,10 +477,12 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(all).toBeChecked();
     await actions.getByRole("button", { name: "Mark as read", exact: true }).click();
     await expect(page.getByText("0 unread", { exact: true })).toBeVisible();
+    await expectUnreadBadges(0);
     await expect(table.locator('tbody th[data-read="true"]')).toHaveCount(2);
     await all.check();
     await actions.getByRole("button", { name: "Mark as unread" }).click();
     await expect(page.getByText("2 unread", { exact: true })).toBeVisible();
+    await expectUnreadBadges(2);
     await expect(table.locator('tbody th[data-read="false"]')).toHaveCount(2);
     await all.check();
     await expect(actions).toContainText("2 selected");
@@ -492,6 +502,7 @@ test("validates form versions and records a submission once", async ({ context }
     await more.click();
     await actions.getByRole("button", { name: "Archive", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No inquiries in the inbox" })).toBeVisible();
+    await expectUnreadBadges(0);
 
     await page.goto(`${leadsPath}?status=archived`);
     await expect(table.getByRole("button", { name: "Status: Archived" })).toHaveCount(2);
@@ -507,6 +518,7 @@ test("validates form versions and records a submission once", async ({ context }
   await test.step("Cancel and confirm inquiry deletion", async () => {
     await page.goto(`/dashboard/${organizationId}/pages/${pageId}/leads/${items[0].id}?status=in_progress`);
     await expect(page).toHaveURL(`${origin}${leadPath(items[0].id)}?status=in_progress`);
+    await expectUnreadBadges(1);
     const remove = page.getByRole("button", { name: "Delete inquiry" });
     const confirmation = page.getByRole("dialog", { name: "Delete inquiry?" });
     await remove.click();
@@ -747,9 +759,9 @@ test("keeps filters when deleting the last page of selected inquiries", async ({
   });
   expect(created.status()).toBe(201);
   const { id: pageId } = await created.json();
-  const records = Array.from({ length: 27 }, (_, index) => ({
+  const records = Array.from({ length: 100 }, (_, index) => ({
     _id: randomUUID(), organizationId, pageId, status: "new", submittedAt: new Date(Date.now() - index * 1000),
-    formVersion: 1, answers: [], source: "pagination",
+    formVersion: 1, answers: [], source: index < 27 ? "pagination" : "other",
   }));
   const mongo = await dashboardTestDatabase();
   try {
@@ -760,6 +772,10 @@ test("keeps filters when deleting the last page of selected inquiries", async ({
 
   const inbox = `${pagePath(pageId)}/leads?search=pagination&read=unread`;
   await page.goto(inbox);
+  for (const name of ["Projects", "Page sections"]) {
+    const link = page.getByRole("navigation", { name }).getByRole("link", { name: /^Leads/ });
+    await expect(link.getByText("99+", { exact: true })).toBeVisible();
+  }
   await expect(page.getByText("27 inquiries (25 shown)", { exact: true })).toBeVisible();
   const pages = page.getByRole("navigation", { name: "Inquiry pages" });
   await expect(pages.getByRole("button", { name: "Previous page" })).toBeDisabled();
@@ -774,5 +790,6 @@ test("keeps filters when deleting the last page of selected inquiries", async ({
   await page.getByRole("dialog", { name: "Delete 2 inquiries?" }).getByRole("button", { name: "Delete 2 inquiries" }).click();
   await expect(page).toHaveURL(`${origin}${inbox}`);
   await expect(page.getByText("25 inquiries (25 shown)", { exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Page sections" }).getByText("98", { exact: true })).toBeVisible();
   await expect(pages).toHaveCount(0);
 });

@@ -20,12 +20,15 @@ export function LeadActions({ lead, endpoint, back, canDelete }: { lead: Pick<Le
     if (lead.readAt) return;
     let active = true;
     void dashboardRequest(endpoint, jsonRequest("PATCH", { read: true })).then(() => {
-      if (active) setMarkedRead(true);
+      if (active) {
+        setMarkedRead(true);
+        router.refresh();
+      }
     }).catch((problem: unknown) => {
       if (active) setError(requestMessage(problem));
     });
     return () => { active = false; };
-  }, [endpoint, lead.readAt]);
+  }, [endpoint, lead.readAt, router]);
 
   async function update(intent: { status: LeadStatus } | { read: false }) {
     if (pending) return;
