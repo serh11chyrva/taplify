@@ -54,6 +54,16 @@ export function LeadBulkActions({ selected, endpoint, canDelete, canExport, pend
       {(canArchive || canDelete || canExport) && (
         <Popup label="More actions" disabled={pending} className={iconButton}
           trigger={<EllipsisVertical size={17} aria-hidden="true" />}>
+          {canExport && <>
+            {formats.map(({ format, Icon }) => (
+              <Button key={format} asChild variant="ghost" size="sm" className={item}>
+                <a download href={`${endpoint}/export?format=${format}&ids=${ids.join(",")}`}>
+                  <Icon size={15} aria-hidden="true" /> Export {format.toUpperCase()}
+                </a>
+              </Button>
+            ))}
+            {(canArchive || canDelete) && <hr className="my-1" />}
+          </>}
           {canArchive && (
             <Button type="button" variant="ghost" size="sm" className={item} onClick={() => update({ status: "archived" })}>
               <Archive size={15} aria-hidden="true" /> Archive
@@ -65,16 +75,6 @@ export function LeadBulkActions({ selected, endpoint, canDelete, canExport, pend
               <Trash2 size={15} aria-hidden="true" /> Delete
             </Button>
           )}
-          {canExport && <>
-            {(canArchive || canDelete) && <hr className="my-1" />}
-            {formats.map(({ format, Icon }) => (
-              <Button key={format} asChild variant="ghost" size="sm" className={item}>
-                <a download href={`${endpoint}/export?format=${format}&ids=${ids.join(",")}`}>
-                  <Icon size={15} aria-hidden="true" /> Export {format.toUpperCase()}
-                </a>
-              </Button>
-            ))}
-          </>}
         </Popup>
       )}
       {canDelete && <LeadDeleteDialog target="selection" endpoint={endpoint} ids={ids} dialogRef={dialog} onDeleted={clear} />}
