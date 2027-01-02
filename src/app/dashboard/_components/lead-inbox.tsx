@@ -7,9 +7,9 @@ import { LeadColumnPicker } from "./lead-column-picker";
 import { LeadFilterBar } from "./lead-filter-bar";
 import { LeadTable } from "./lead-table";
 
-export function LeadInbox({ base, api, canExport, columns, filters, items, size, total }: {
+export function LeadInbox({ base, api, canExport, columns, filters, items, size, total, unread }: {
   base: string; api: string; canExport: boolean; columns: { available: LeadColumn[]; selected: string[]; automatic: boolean };
-  filters: LeadFilters; items: Lead[]; size: number; total: number;
+  filters: LeadFilters; items: Lead[]; size: number; total: number; unread: number;
 }) {
   const query = leadQueryString(filters);
   const selected = columns.selected.flatMap((key) => columns.available.filter((column) => column.key === key));
@@ -17,7 +17,16 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
   return (
     <section className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
-        <div><h1 className="text-3xl font-semibold tracking-tight">Leads</h1><p className="mt-1 text-sm text-muted-foreground">Inquiries from this page.</p></div>
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-semibold tracking-tight">Leads</h1>
+            <span role="status" title="Unread inquiries outside the archive"
+              className="rounded-full border bg-muted px-2.5 py-1 text-xs font-medium tabular-nums">
+              {unread} unread
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">Inquiries from this page.</p>
+        </div>
         <div className="flex flex-wrap gap-2">
           <LeadColumnPicker key={JSON.stringify(columns)} api={`${api}/lead-columns`} {...columns} />
           {canExport && <LeadExportButton href={`${api}/leads/export${leadQueryString(filters, 1)}`} />}
@@ -28,7 +37,7 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
         <div className="overflow-clip rounded-xl border bg-surface">
           <LeadTable key={`${base}${query}`} query={query} endpoint={`${api}/leads`} columns={selected}
             rows={items.map((lead) => ({
-              id: lead.id, title: leadTitle(lead), status: lead.status,
+              id: lead.id, title: leadTitle(lead), status: lead.status, read: lead.readAt !== null,
               values: selected.map((column) => leadColumnValue(lead, column.key)),
             }))} />
           <div className="flex items-center justify-between gap-2 border-t p-3 text-sm text-muted-foreground">

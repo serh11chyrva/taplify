@@ -14,7 +14,7 @@ import { SubmittedTime } from "./submitted-time";
 
 const activeStatuses = ["new", "in_progress", "closed"] as const;
 
-type Row = { id: string; title: string; status: LeadStatus; values: string[] };
+type Row = { id: string; title: string; read: boolean; status: LeadStatus; values: string[] };
 
 function SelectionCheckbox({ label, checked, indeterminate = false, disabled, onChange, className = "" }: {
   label: string; checked: boolean; indeterminate?: boolean; disabled: boolean; onChange: () => void; className?: string;
@@ -96,7 +96,7 @@ export function LeadTable({ query, endpoint, columns, rows }: {
                       className={selecting ? "" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"}
                       onChange={() => toggle(row.id)} />
                   </td>
-                  <th className="max-w-60 py-3 pr-3" scope="row">
+                  <th className="max-w-60 py-3 pr-3 data-[read=true]:text-muted-foreground" data-read={row.read} scope="row">
                     <Link href={href} prefetch={false} className="flex items-center gap-1.5 after:absolute after:inset-0">
                       <span className="min-w-0 truncate underline-offset-2 group-hover:underline group-focus-within:underline">{row.title}</span>
                       <ArrowUpRight size={16} aria-hidden="true"

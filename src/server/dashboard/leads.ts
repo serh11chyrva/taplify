@@ -53,11 +53,12 @@ export async function listLeads(userId: string, organizationId: string, pageId: 
   await requireInbox(userId, organizationId, pageId);
   const size = inboxPageSize;
   const query = leadQuery(organizationId, pageId, filters);
-  const [items, total] = await Promise.all([
+  const [items, total, unread] = await Promise.all([
     getLeadModel().find(query).sort({ submittedAt: -1, _id: 1 }).skip((filters.page - 1) * size).limit(size).lean(),
     getLeadModel().countDocuments(query),
+    getLeadModel().countDocuments({ organizationId, pageId, status: { $ne: "archived" }, readAt: null }),
   ]);
-  return { items: items.map(leadDto), total, size };
+  return { items: items.map(leadDto), total, unread, size };
 }
 
 export async function readLead(userId: string, organizationId: string, pageId: string, leadId: string) {

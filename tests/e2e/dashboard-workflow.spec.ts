@@ -176,6 +176,8 @@ test("validates form versions and records a submission once", async ({ context }
   const leadsPath = `${pagePath(pageId)}/leads`;
   await test.step("Filter leads and open a row outside the inquiry link", async () => {
     await page.goto(leadsPath);
+    await expect(page.getByText("0 unread", { exact: true })).toBeVisible();
+    await expect(page.locator("tbody th[scope=row]")).toHaveAttribute("data-read", "true");
     await expect(page.getByRole("columnheader", { name: "Read state" })).toHaveCount(0);
     await expect(page.getByRole("columnheader", { name: "Submitted", exact: true })).toBeVisible();
     const timestamp = page.locator("tbody time");
@@ -410,6 +412,7 @@ test("validates form versions and records a submission once", async ({ context }
     await table.getByRole("button", { name: "Closed", exact: true }).click();
     await expect(table.getByRole("button", { name: "Status: Closed" })).toBeVisible();
     await expect(page).toHaveURL(`${origin}${leadsPath}`);
+    await expect(page.getByText("1 unread", { exact: true })).toBeVisible();
     const closed = await context.request.get(`${route}/leads?status=closed`);
     expect(await closed.json()).toMatchObject({ total: 1, items: [{ status: "closed", readAt: null }] });
   });
