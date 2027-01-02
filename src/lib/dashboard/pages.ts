@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { organizationApiPath, organizationPath } from "./organizations";
+import { organizationApiPath } from "./organizations";
 
 export const pageType = z.enum(["Personal", "Company", "Product"]);
 export type PageType = z.infer<typeof pageType>;
@@ -14,10 +14,6 @@ export type PageSummary = {
 };
 
 export type DashboardSearch = Record<string, string | string[] | undefined>;
-
-export function pagePath(organizationId: string, pageId: string) {
-  return `${organizationPath(organizationId)}/pages/${pageId}`;
-}
 
 export function pageApiPath(organizationId: string, pageId: string) {
   return `${organizationApiPath(organizationId)}/pages/${pageId}`;

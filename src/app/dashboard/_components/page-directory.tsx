@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Files, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { pagePath, type directoryFilters, type PageStatus, type PageSummary } from "@/lib/dashboard/pages";
-import { organizationPath } from "@/lib/dashboard/organizations";
+import type { directoryFilters, PageStatus, PageSummary } from "@/lib/dashboard/pages";
+import { organizationPath, pagePath } from "@/lib/dashboard/paths";
 
 const date = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
@@ -80,7 +80,7 @@ export function PageDirectory({ organizationId, canCreate, items, filters, total
               {items.map((page) => (
                 <tr key={page.id} className="hover:bg-muted/40">
                   <th scope="row" className="p-4">
-                    <Link className="flex items-center gap-3 hover:underline" href={`${pagePath(organizationId, page.id)}/focus`}>
+                    <Link className="flex items-center gap-3 hover:underline" href={pagePath(page.id)}>
                       <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-lg border bg-muted">{page.name.slice(0, 1).toUpperCase()}</span>
                       <span className="max-w-52 truncate">{page.name}{page.slug && <small className="block font-mono font-normal text-muted-foreground">/p/{page.slug}</small>}</span>
                     </Link>

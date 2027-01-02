@@ -1,44 +1,56 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { ChartNoAxesColumnIncreasing, ChevronRight, CircleUserRound, Files, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Ellipsis, ChevronDown, Check, X } from "lucide-react";
 import { TaplifyIcon } from "@/app/_landing/taplify-icon";
 import { Button } from "@/components/ui/button";
 import { Popup } from "./popup";
-import { ActiveProjectContext, projectLinks, type ProjectNavigation } from "./page-tabs";
+import { projectLinks, type ProjectNavigation } from "./page-tabs";
 import { CreateOrganization } from "./create-organization";
 import { SignOut } from "@/components/auth/sign-out";
 import { CookieFooter } from "@/components/cookies/cookie-footer";
-import { organizationApiPath, organizationPath, type OrganizationSummary } from "@/lib/dashboard/organizations";
-import { pagePath, type PageSummary } from "@/lib/dashboard/pages";
+import { organizationApiPath, type OrganizationSummary } from "@/lib/dashboard/organizations";
+import type { PageSummary } from "@/lib/dashboard/pages";
+import { organizationPath, pagePath } from "@/lib/dashboard/paths";
 import { dashboardRequest, requestMessage } from "@/lib/dashboard/request";
 import { cn } from "@/lib/utils";
 
 type Account = { name: string; email: string };
 
-export function DashboardFrame({ organization, organizations, account, projects, analytics, children }: {
+const SidebarContext = createContext<{ collapsed: boolean; toggle: () => void } | null>(null);
+
+export function SidebarProvider({ children }: { children: ReactNode }) {
+  const [collapsed, setCollapsed] = useState(false);
+  return (
+    <SidebarContext.Provider value={{ collapsed, toggle: () => setCollapsed((value) => !value) }}>
+      {children}
+    </SidebarContext.Provider>
+  );
+}
+
+export function DashboardFrame({ organization, organizations, account, projects, analytics, active, children }: {
   organization: OrganizationSummary;
   organizations: OrganizationSummary[];
   account: Account;
   projects: PageSummary[];
   analytics: boolean;
+  active?: ProjectNavigation;
   children: ReactNode;
 }) {
   const pathname = usePathname();
   const mobileMenu = useRef<HTMLDialogElement>(null);
-  const [collapsed, setCollapsed] = useState(false);
+  const sidebar = useContext(SidebarContext);
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState("");
+  if (!sidebar) throw new Error("DashboardFrame requires a SidebarProvider.");
+  const { collapsed, toggle } = sidebar;
   const home = organizationPath(organization.id);
-  const { pageId } = useParams<{ pageId?: string }>();
-  const [activeProject, setActiveProject] = useState<ProjectNavigation | null>(null);
-  const active = activeProject?.id === pageId ? activeProject : null;
+  const pageId = active?.id;
   const recent = projects.find((item) => item.id === pageId);
-  const page = active ?? recent;
   const sidebarProjects = active && !recent ? [active, ...projects] : projects;
-  const current = page?.name ?? (pathname.endsWith("/account") ? "Account settings" : pathname.endsWith("/settings") ? "Settings" :
+  const current = active?.name ?? (pathname.endsWith("/account") ? "Account settings" : pathname.endsWith("/settings") ? "Settings" :
     pathname.endsWith("/analytics") ? "Analytics" : pathname.endsWith("/new") ? "New page" : "Dashboard");
 
   async function switchOrganization(nextId: string) {
@@ -78,7 +90,7 @@ export function DashboardFrame({ organization, organizations, account, projects,
             {!compact && <p className="px-2 pb-1 text-xs text-muted-foreground">Projects</p>}
             {sidebarProjects.map((project) => (
               <div key={project.id} className="grid min-w-0 gap-1">
-                <Link href={`${pagePath(organization.id, project.id)}/focus`} aria-current={project.id === pageId ? "true" : undefined}
+                <Link href={pagePath(project.id)} aria-current={project.id === pageId ? "true" : undefined}
                   title={compact ? project.name : undefined} className="dashboard-nav-link min-w-0" onClick={() => mobileMenu.current?.close()}>
                   <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded border bg-muted text-xs">{project.name.slice(0, 1).toUpperCase()}</span>
                   <span className={compact ? "sr-only" : "truncate"}>{project.name}</span>
@@ -102,7 +114,7 @@ export function DashboardFrame({ organization, organizations, account, projects,
             {!compact && <><CircleUserRound size={17} aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{account.name || "Account"}</span></>}
             <Popup label="Account menu" className="dashboard-nav-link shrink-0" trigger={<Ellipsis size={18} aria-hidden="true" />}>
               <p className="truncate px-2 py-2 text-xs text-muted-foreground">{account.email}</p>
-              <Link className="dashboard-nav-link" href={`${home}/account`} onClick={() => mobileMenu.current?.close()}>Account settings</Link>
+              <Link className="dashboard-nav-link" href="/dashboard/account" onClick={() => mobileMenu.current?.close()}>Account settings</Link>
               <div className="border-t p-2"><SignOut /></div>
             </Popup>
           </div>
@@ -131,7 +143,7 @@ export function DashboardFrame({ organization, organizations, account, projects,
             <Menu size={17} aria-hidden="true" />
           </Button>
           <Button type="button" size="sm" variant="outline" className="hidden h-8 px-2 lg:inline-flex"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed(!collapsed)}>
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={toggle}>
             {collapsed ? <PanelLeftOpen size={15} aria-hidden="true" /> : <PanelLeftClose size={15} aria-hidden="true" />}
           </Button>
           <Popup label="Select organization" className="flex min-w-0 items-center gap-2 text-sm" trigger={<><span className="truncate">{organization.name}</span><ChevronDown size={14} className="shrink-0" aria-hidden="true" /></>}>
@@ -140,12 +152,12 @@ export function DashboardFrame({ organization, organizations, account, projects,
           </Popup>
           <ChevronRight size={14} aria-hidden="true" className="shrink-0 text-muted-foreground" />
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
-            {page && <Files size={14} aria-hidden="true" className="shrink-0" />}<span className="truncate">{current}</span>
+            {active && <Files size={14} aria-hidden="true" className="shrink-0" />}<span className="truncate">{current}</span>
           </span>
         </header>
         {error && <p role="alert" className="px-4 py-2 text-sm text-danger">{error}</p>}
         <main id="dashboard-content" className="mx-auto min-h-[70vh] max-w-7xl px-4 py-8 lg:px-9 lg:py-10">
-          <ActiveProjectContext.Provider value={setActiveProject}>{children}</ActiveProjectContext.Provider>
+          {children}
         </main>
         <CookieFooter className="dashboard-cookie-footer mx-4 py-4 text-xs lg:mx-9" />
       </div>

@@ -3,13 +3,13 @@ import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { InvitationAcceptance } from "@/app/dashboard/_components/invitation-acceptance";
 import { roleLabels } from "@/lib/dashboard/invitations";
-import { organizationPath } from "@/lib/dashboard/organizations";
+import { organizationPath } from "@/lib/dashboard/paths";
 import { recipientInvitation } from "@/server/dashboard/invitations";
-import { dashboardRead } from "@/server/dashboard/read";
+import { dashboardRead, routeId } from "@/server/dashboard/read";
 import { requireDashboardSession } from "@/server/dashboard/session";
 
 export default async function InvitationPage({ params }: { params: Promise<{ invitationId: string }> }) {
-  const { invitationId } = await params;
+  const invitationId = routeId((await params).invitationId);
   const { user } = await requireDashboardSession();
   const invitation = await dashboardRead(() => recipientInvitation(user, invitationId));
   if (invitation.state === "accepted") redirect(organizationPath(invitation.organizationId));

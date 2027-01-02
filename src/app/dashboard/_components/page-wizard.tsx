@@ -4,7 +4,8 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, Building2, Layers, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { organizationApiPath } from "@/lib/dashboard/organizations";
-import { pagePath, type PageSummary, type PageType } from "@/lib/dashboard/pages";
+import type { PageSummary, PageType } from "@/lib/dashboard/pages";
+import { pagePath } from "@/lib/dashboard/paths";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
 import { ImageUpload } from "./image-upload";
 
@@ -35,7 +36,7 @@ export function PageWizard({ organizationId }: { organizationId: string }) {
     try {
       const page = await dashboardRequest<PageSummary>(`${organizationApiPath(organizationId)}/pages`,
         jsonRequest("POST", { name, type, bio, avatar, requestId: id }));
-      window.location.replace(`${pagePath(organizationId, page.id)}/editor`);
+      window.location.replace(`${pagePath(page.id)}/editor`);
     } catch (problem) {
       setError(requestMessage(problem));
       setPending(false);

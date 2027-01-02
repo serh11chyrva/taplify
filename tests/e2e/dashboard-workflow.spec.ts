@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { MongoClient } from "mongodb";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { createBlock } from "../../src/lib/dashboard/draft";
+import { expandId, invitationPath, leadPath, organizationPath, pagePath } from "../../src/lib/dashboard/paths";
 
 test.skip(process.env.TAPLIFY_DASHBOARD_E2E !== "true", "Requires the isolated dashboard replica set");
 
@@ -26,14 +27,16 @@ async function register(context: BrowserContext) {
   expect(response.status()).toBe(200);
   const page = await context.newPage();
   await page.goto(`${origin}/dashboard`);
-  await expect(page).toHaveURL(/\/dashboard\/[a-f0-9-]+$/);
-  return { page, email, organizationId: new URL(page.url()).pathname.split("/")[2] };
+  await expect(page).toHaveURL(/\/dashboard\/org\/[A-Za-z0-9_-]{22}$/);
+  const organizationId = expandId(new URL(page.url()).pathname.split("/")[3]);
+  if (!organizationId) throw new Error("Expected a compact organization ID");
+  return { page, email, organizationId };
 }
 
 test("creates, publishes, archives, and restores a page", async ({ context, browser }) => {
   const { page, organizationId } = await register(context);
   await page.goto(`${origin}/`);
-  await expect(page).toHaveURL(`${origin}/dashboard/${organizationId}`);
+  await expect(page).toHaveURL(`${origin}${organizationPath(organizationId)}`);
   await expect(page.getByRole("heading", { name: "No pages yet" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 780 });
   await page.getByRole("button", { name: "Open navigation" }).click();
@@ -51,9 +54,9 @@ test("creates, publishes, archives, and restores a page", async ({ context, brow
   await page.getByRole("button", { name: "Create draft" }).click();
   const created = await creation;
   expect(created.status()).toBe(201);
-  await expect(page).toHaveURL(/\/editor$/);
-  const pageId = new URL(page.url()).pathname.split("/")[4];
-  const privatePath = `/dashboard/${organizationId}/pages/${pageId}`;
+  const { id: pageId } = await created.json();
+  const privatePath = pagePath(pageId);
+  await expect(page).toHaveURL(`${origin}${privatePath}/editor`);
 
   const guest = await browser.newContext();
   try {
@@ -168,7 +171,7 @@ test("validates form versions and records a submission once", async ({ context }
   const details = await (await context.request.get(leadUrl)).json();
   expect(details.formHash).toMatch(/^[0-9a-f]{7}$/);
   expect(Date.parse(details.formPublishedAt)).toBeLessThanOrEqual(Date.parse(details.submittedAt));
-  const leadsPath = `/dashboard/${organizationId}/pages/${pageId}/leads`;
+  const leadsPath = `${pagePath(pageId)}/leads`;
   await test.step("Filter leads and open a row outside the inquiry link", async () => {
     await page.goto(leadsPath);
     await expect(page.getByRole("columnheader", { name: "Read state" })).toHaveCount(0);
@@ -197,11 +200,13 @@ test("validates form versions and records a submission once", async ({ context }
       /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get("to") ?? ""));
 
     const answer = page.getByRole("cell", { name: "=1+1", exact: true });
+    await page.getByRole("button", { name: "Collapse sidebar" }).click();
     await answer.scrollIntoViewIfNeeded();
     const box = await answer.boundingBox();
     if (!box) throw new Error("Expected a visible answer cell");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page).toHaveURL((url) => url.pathname === `${leadsPath}/${items[0].id}` && url.searchParams.get("read") === "read");
+    await expect(page).toHaveURL((url) => url.pathname === leadPath(items[0].id) && url.searchParams.get("read") === "read");
+    await page.getByRole("button", { name: "Expand sidebar" }).click();
     const projects = page.getByRole("navigation", { name: "Projects" });
     await expect(projects.getByRole("link", { name: "Leads" })).toHaveAttribute("aria-current", "page");
   });
@@ -346,7 +351,7 @@ test("validates form versions and records a submission once", async ({ context }
   await test.step("Archive a lead, filter the archive and restore it", async () => {
     const id = items[0].id;
     const inquiry = page.getByRole("article");
-    await page.goto(`${leadsPath}/${id}`);
+    await page.goto(leadPath(id));
     await inquiry.getByRole("button", { name: "Status: In Progress" }).click();
     await inquiry.getByRole("button", { name: "Archived", exact: true }).click();
     await expect(inquiry.getByRole("button", { name: "Status: Archived" })).toBeVisible();
@@ -368,7 +373,7 @@ test("validates form versions and records a submission once", async ({ context }
     expect(await archived.json()).toMatchObject([{ id, status: "archived" }]);
 
     await page.getByRole("link", { name: "visitor@example.test", exact: true }).click();
-    await expect(page).toHaveURL(`${origin}${leadsPath}/${id}?status=archived`);
+    await expect(page).toHaveURL(`${origin}${leadPath(id)}?status=archived`);
     await inquiry.getByRole("button", { name: "Status: Archived" }).click();
     await inquiry.getByRole("button", { name: "In Progress", exact: true }).click();
     await expect(inquiry.getByRole("button", { name: "Status: In Progress" })).toBeVisible();
@@ -421,7 +426,8 @@ test("validates form versions and records a submission once", async ({ context }
   });
 
   await test.step("Cancel and confirm inquiry deletion", async () => {
-    await page.goto(`${leadsPath}/${items[0].id}?status=in_progress`);
+    await page.goto(`/dashboard/${organizationId}/pages/${pageId}/leads/${items[0].id}?status=in_progress`);
+    await expect(page).toHaveURL(`${origin}${leadPath(items[0].id)}?status=in_progress`);
     const remove = page.getByRole("button", { name: "Delete inquiry" });
     const confirmation = page.getByRole("dialog", { name: "Delete inquiry?" });
     await remove.click();
@@ -514,6 +520,7 @@ test("collects consented views across pages and stops after withdrawal", async (
         report: { totals: { views: 2, uniqueVisitors: 1 }, campaigns: [{ label: "Newsletter", count: 1 }] },
       });
       await dashboard.goto(`/dashboard/${organizationId}/analytics?range=7`, { waitUntil: "domcontentloaded", timeout: 10000 });
+      await expect(dashboard).toHaveURL(`${origin}${organizationPath(organizationId)}/analytics?range=7`);
       await expect(dashboard.getByRole("heading", { name: "Organization analytics" })).toBeVisible();
     });
   } finally {
@@ -580,6 +587,7 @@ test("verifies invitation recipients, enforces roles, and revokes access", async
       await mongo.close();
     }
     await operating.page.goto(`/dashboard/invitations/${outdated}`);
+    await expect(operating.page).toHaveURL(`${origin}${invitationPath(outdated)}`);
     await expect(operating.page.getByText("This invitation expired.")).toBeVisible();
     const revoked = await invite(operating.email, "operator");
     expect((await context.request.post(`${base}/invitations/${revoked}/revoke`)).status()).toBe(200);
@@ -589,15 +597,20 @@ test("verifies invitation recipients, enforces roles, and revokes access", async
 
     for (const [recipient, id] of [[editing, editorId], [operating, operatorId]] as const) {
       const inviteUrl = await mailLink(recipient.email, "invited");
-      expect(new URL(inviteUrl).pathname).toBe(`/dashboard/invitations/${id}`);
+      expect(new URL(inviteUrl).pathname).toBe(invitationPath(id));
       await recipient.page.goto(inviteUrl);
       await recipient.page.getByRole("button", { name: "Send verification email" }).click();
       await expect(recipient.page.getByText("Open the link in your verification email")).toBeVisible();
       await recipient.page.goto(await mailLink(recipient.email, "Verify"));
       await recipient.page.getByRole("button", { name: "Accept invitation" }).click();
-      await expect(recipient.page).toHaveURL(`${origin}/dashboard/${organizationId}`);
+      await expect(recipient.page).toHaveURL(`${origin}${organizationPath(organizationId)}`);
     }
 
+    await editing.page.goto(leadPath(teamLead._id));
+    await expect(editing.page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+    await operating.page.goto(leadPath(teamLead._id));
+    await expect(operating.page.getByRole("link", { name: "Back to leads" })).toHaveAttribute("href", `${pagePath(pageId)}/leads`);
+    await expect(operating.page.getByRole("button", { name: "Select organization" })).toContainText("Dashboard team");
     expect((await editor.request.get(pageEndpoint)).status()).toBe(200);
     expect((await editor.request.post(`${pageEndpoint}/publish`, { data: { expectedRevision: 1, slug: "editor-publish" } })).status()).toBe(403);
     expect((await editor.request.get(`${pageEndpoint}/leads`)).status()).toBe(403);

@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 import { authDestination, dashboardDestination } from "@/lib/dashboard-destination";
 
 test("preserves dashboard filters and excludes the App Router transport parameter", () => {
-  const next = dashboardDestination("/dashboard/org/pages/example/leads?status=new&search=Ada+Lovelace&_rsc=abc");
-  expect(next).toBe("/dashboard/org/pages/example/leads?status=new&search=Ada+Lovelace");
+  const next = dashboardDestination("/dashboard/leads/EbvJh6sZSqqlFt9NX7hj-A?status=new&search=Ada+Lovelace&_rsc=abc");
+  expect(next).toBe("/dashboard/leads/EbvJh6sZSqqlFt9NX7hj-A?status=new&search=Ada+Lovelace");
   expect(new URL(authDestination("/sign-in", next), "https://taplify.invalid").searchParams.get("next")).toBe(next);
 });
 

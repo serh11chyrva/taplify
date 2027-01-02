@@ -8,7 +8,7 @@ import { DashboardError, isDuplicateKey, missingResource, validate } from "./err
 import { requireOrganization } from "./organizations";
 import { checkMediaReferences } from "./media";
 
-function summarize(page: Pick<TaplifyPage, "_id" | "name" | "type" | "slug" | "publishedAt" | "archivedAt" | "updatedAt">): PageSummary {
+export function summarizePage(page: Pick<TaplifyPage, "_id" | "name" | "type" | "slug" | "publishedAt" | "archivedAt" | "updatedAt">): PageSummary {
   return {
     id: page._id, name: page.name, type: page.type, slug: page.slug ?? null,
     status: page.archivedAt ? "archived" : page.publishedAt ? "published" : "draft",
@@ -31,7 +31,7 @@ export async function listPages(userId: string, organizationId: string, filters:
     pages.find(query).select("-draft -publishedDraft").sort({ updatedAt: -1, _id: 1 }).skip((filters.page - 1) * size).limit(size).lean(),
     pages.countDocuments(query),
   ]);
-  return { items: items.map(summarize), total, size };
+  return { items: items.map(summarizePage), total, size };
 }
 
 export async function requirePage(userId: string, organizationId: string, pageId: string, permission?: OrganizationPermission) {
@@ -42,16 +42,11 @@ export async function requirePage(userId: string, organizationId: string, pageId
   return { page, organization };
 }
 
-export async function pageSummary(userId: string, organizationId: string, pageId: string) {
-  const { page } = await requirePage(userId, organizationId, pageId);
-  return summarize(page);
-}
-
 export async function sidebarPages(userId: string, organizationId: string) {
   await requireOrganization(userId, organizationId);
   const pages = await getPageModel().find({ organizationId, archivedAt: null, deleting: { $ne: true } })
     .select("-draft -publishedDraft").sort({ updatedAt: -1, _id: 1 }).limit(15).lean();
-  return pages.map(summarize);
+  return pages.map(summarizePage);
 }
 
 export async function createDraft(userId: string, organizationId: string, raw: unknown) {
@@ -64,19 +59,19 @@ export async function createDraft(userId: string, organizationId: string, raw: u
       _id: randomUUID(), organizationId, name, type, createRequestId: requestId,
       draft: initialDraft(name, type, bio, avatar), revision: 1,
     });
-    return summarize(page);
+    return summarizePage(page);
   } catch (error) {
     if (!isDuplicateKey(error)) throw error;
     const existing = await model.findOne({ organizationId, createRequestId: requestId }).lean();
     if (!existing) throw error;
-    return summarize(existing);
+    return summarizePage(existing);
   }
 }
 
 export async function readDraft(userId: string, organizationId: string, pageId: string) {
   const { page } = await requirePage(userId, organizationId, pageId, "draft:write");
   if (page.archivedAt) throw missingResource();
-  return { page: summarize(page), draft: draftSchema.parse(page.draft), revision: page.revision };
+  return { page: summarizePage(page), draft: draftSchema.parse(page.draft), revision: page.revision };
 }
 
 export async function saveDraft(userId: string, organizationId: string, pageId: string, raw: unknown) {
@@ -90,5 +85,5 @@ export async function saveDraft(userId: string, organizationId: string, pageId: 
     { returnDocument: "after" },
   ).lean();
   if (!updated) throw new DashboardError(409, "REVISION_CONFLICT", "The saved draft changed. Load the latest draft to continue.");
-  return { page: summarize(updated), draft, revision: updated.revision };
+  return { page: summarizePage(updated), draft, revision: updated.revision };
 }

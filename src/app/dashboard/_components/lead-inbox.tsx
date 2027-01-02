@@ -26,7 +26,7 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
       <LeadFilterBar key={query} base={base} filters={filters} hasFilters={hasFilters} today={new Date().toISOString().slice(0, 10)} />
       {items.length ? (
         <div className="overflow-clip rounded-xl border bg-surface">
-          <LeadTable key={`${base}${query}`} base={base} query={query} endpoint={`${api}/leads`} columns={selected}
+          <LeadTable key={`${base}${query}`} query={query} endpoint={`${api}/leads`} columns={selected}
             rows={items.map((lead) => ({
               id: lead.id, title: leadTitle(lead), status: lead.status,
               values: selected.map((column) => leadColumnValue(lead, column.key)),

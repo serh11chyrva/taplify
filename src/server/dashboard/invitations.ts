@@ -1,7 +1,8 @@
 import "server-only";
 import { withLifecycleLock } from "./lifecycle";
 import { randomUUID } from "node:crypto";
-import { inviteInput, invitationPath, roleLabels, type OrganizationInvitation } from "@/lib/dashboard/invitations";
+import { inviteInput, roleLabels, type OrganizationInvitation } from "@/lib/dashboard/invitations";
+import { invitationPath } from "@/lib/dashboard/paths";
 import { resourceId } from "@/lib/dashboard/organizations";
 import { connectMongoose } from "@/server/db/mongoose";
 import { getInvitationModel, type InvitationRecord } from "@/server/db/models/organization-invitation";

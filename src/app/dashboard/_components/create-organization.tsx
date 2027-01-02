@@ -3,7 +3,8 @@ import { useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
-import { organizationPath, type OrganizationSummary } from "@/lib/dashboard/organizations";
+import type { OrganizationSummary } from "@/lib/dashboard/organizations";
+import { organizationPath } from "@/lib/dashboard/paths";
 
 const subscribe = () => () => {};
 

@@ -1,6 +1,4 @@
-import { z } from "zod";
-
-const uuid = z.uuid();
+import { resourceId as uuid } from "./organizations";
 
 export function compactId(id: string) {
   const hex = uuid.parse(id).replaceAll("-", "");
@@ -42,7 +40,7 @@ export function legacyDashboardPath(pathname: string) {
   if (organizationId === "invitations" && rest.length === 1 && uuid.safeParse(rest[0]).success) {
     return invitationPath(rest[0]);
   }
-  if (!uuid.safeParse(organizationId).success) return null;
+  if (organizationId?.length !== 36 || !uuid.safeParse(organizationId).success) return null;
 
   const [section, pageId, tab, leadId] = rest;
   if (!rest.length) return organizationPath(organizationId);

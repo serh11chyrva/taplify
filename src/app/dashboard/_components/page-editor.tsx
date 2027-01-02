@@ -7,7 +7,8 @@ import { Eye, GripVertical, Monitor, Plus, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageRenderer } from "@/components/pages/page-renderer";
 import { blockNames, createBlock, moveItem, type Block, type PageDraft } from "@/lib/dashboard/draft";
-import { pageApiPath, pagePath, type PageSummary } from "@/lib/dashboard/pages";
+import { pageApiPath, type PageSummary } from "@/lib/dashboard/pages";
+import { pagePath } from "@/lib/dashboard/paths";
 import { organizationMediaPath } from "@/lib/dashboard/media";
 import { pageForm } from "@/lib/dashboard/forms";
 import { DashboardRequestError, dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
@@ -122,7 +123,7 @@ export function PageEditor({ organizationId, page, draft: initial, revision: ini
         <div><h1 className="text-3xl font-semibold tracking-tight">Editor</h1><p className="mt-1 text-sm text-muted-foreground">{draft.name}</p></div>
         <div className="flex flex-wrap items-center gap-2">
           {dirty || saving || uploading ? <Button type="button" variant="outline" disabled><Eye size={16} aria-hidden="true" /> Preview</Button> :
-            <Button asChild variant="outline"><Link href={`${pagePath(organizationId, pageId)}/preview`}><Eye size={16} aria-hidden="true" /> Preview</Link></Button>}
+            <Button asChild variant="outline"><Link href={`${pagePath(pageId)}/preview`}><Eye size={16} aria-hidden="true" /> Preview</Link></Button>}
           {conflict && <Button type="button" variant="outline" disabled={saving || uploading} onClick={() => void reload()}>Load latest draft</Button>}
           <Button type="button" disabled={!dirty || saving || uploading} onClick={() => void save()}>{saving ? "Saving…" : "Save draft"}</Button>
           {canPublish && <PublishButton page={page} revision={revision} api={api} disabled={dirty || saving || uploading || conflict} />}

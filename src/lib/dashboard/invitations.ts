@@ -20,7 +20,3 @@ export type OrganizationInvitation = {
 };
 
 export type OrganizationMember = { id: string; role: OrganizationRole; name: string; email: string };
-
-export function invitationPath(invitationId: string) {
-  return `/dashboard/invitations/${invitationId}`;
-}

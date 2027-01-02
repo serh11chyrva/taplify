@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, ChartNoAxesColumnIncreasing } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { emptyTraffic, type AnalyticsReport as Report } from "@/lib/dashboard/analytics";
-import { pagePath } from "@/lib/dashboard/pages";
+import { pagePath } from "@/lib/dashboard/paths";
 import { AnalyticsChart } from "./analytics-chart";
 
 const number = new Intl.NumberFormat("en");
@@ -23,8 +23,8 @@ function Ranking({ title, rows }: { title: string; rows: { label: string; count:
   );
 }
 
-export function AnalyticsReport({ report, base, title, organizationId, pages }: {
-  report: Report; base: string; title: string; organizationId: string; pages?: { id: string; name: string }[];
+export function AnalyticsReport({ report, base, title, pages }: {
+  report: Report; base: string; title: string; pages?: { id: string; name: string }[];
 }) {
   const { totals } = report;
   const metrics = [
@@ -81,7 +81,7 @@ export function AnalyticsReport({ report, base, title, organizationId, pages }: 
                   const counts = report.byPage[page.id] ?? emptyTraffic();
                   return <tr key={page.id}>
                     <th scope="row" className="p-3">
-                      <Link className="inline-flex items-center gap-1.5 hover:underline" href={`${pagePath(organizationId, page.id)}/analytics?from=${report.range.from}&to=${report.range.to}`}>
+                      <Link className="inline-flex items-center gap-1.5 hover:underline" href={`${pagePath(page.id)}/analytics?from=${report.range.from}&to=${report.range.to}`}>
                         {page.name}<ArrowUpRight size={13} aria-hidden="true" />
                       </Link>
                     </th>

@@ -27,10 +27,6 @@ export type OrganizationSummary = {
   role: OrganizationRole;
 };
 
-export function organizationPath(organizationId: string) {
-  return `/dashboard/${organizationId}`;
-}
-
 export function organizationApiPath(organizationId: string) {
   return `/api/organizations/${organizationId}`;
 }

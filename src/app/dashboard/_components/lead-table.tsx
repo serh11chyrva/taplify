@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Archive, ArrowUpRight, Check, ChevronDown, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { leadStatusLabels, type LeadColumn, type LeadStatus } from "@/lib/dashboard/leads";
+import { leadPath } from "@/lib/dashboard/paths";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
 import { LeadChoiceMenu } from "./lead-choice-menu";
 import { Popup } from "./popup";
@@ -33,8 +34,8 @@ function SelectionCheckbox({ label, checked, indeterminate = false, disabled, on
   );
 }
 
-export function LeadTable({ base, query, endpoint, columns, rows }: {
-  base: string; query: string; endpoint: string; columns: LeadColumn[]; rows: Row[];
+export function LeadTable({ query, endpoint, columns, rows }: {
+  query: string; endpoint: string; columns: LeadColumn[]; rows: Row[];
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -85,7 +86,7 @@ export function LeadTable({ base, query, endpoint, columns, rows }: {
           </thead>
           <tbody className="divide-y">
             {rows.map((row) => {
-              const href = `${base}/${row.id}${query}`;
+              const href = `${leadPath(row.id)}${query}`;
               const isChecked = checked.includes(row.id);
               return (
                 <tr key={row.id} data-selected={isChecked}

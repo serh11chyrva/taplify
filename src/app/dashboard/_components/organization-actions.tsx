@@ -2,7 +2,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { organizationApiPath, organizationPath, type OrganizationSummary } from "@/lib/dashboard/organizations";
+import { organizationApiPath, type OrganizationSummary } from "@/lib/dashboard/organizations";
+import { organizationPath } from "@/lib/dashboard/paths";
 import type { OrganizationMember } from "@/lib/dashboard/invitations";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
 

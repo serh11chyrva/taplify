@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { organizationPath } from "@/lib/dashboard/organizations";
+import { organizationPath } from "@/lib/dashboard/paths";
 import { dashboardRequest, requestMessage } from "@/lib/dashboard/request";
 
 export function InvitationAcceptance({ invitationId, verified }: { invitationId: string; verified: boolean }) {

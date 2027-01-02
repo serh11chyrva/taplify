@@ -1,6 +1,5 @@
 "use client";
 
-import { createContext, useContext, useLayoutEffect } from "react";
 import { ChartNoAxesColumnIncreasing, Focus, Inbox, Pencil, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -15,23 +14,17 @@ const sections = {
 
 export type PageSection = keyof typeof sections;
 export type ProjectNavigation = { id: string; name: string; base: string; sections: PageSection[] };
-export const ActiveProjectContext = createContext<((project: ProjectNavigation | null) => void) | null>(null);
 
 export function projectLinks(project: ProjectNavigation, pathname: string) {
   return project.sections.map((segment) => {
-    const href = `${project.base}/${segment}`;
-    const current = pathname === href || pathname.startsWith(`${href}/`);
+    const href = segment === "focus" ? project.base : `${project.base}/${segment}`;
+    const current = pathname === href || (segment === "leads" && pathname.startsWith("/dashboard/leads/"));
     return { ...sections[segment], href, current };
   });
 }
 
 export function PageTabs({ project }: { project: ProjectNavigation }) {
   const pathname = usePathname();
-  const setActiveProject = useContext(ActiveProjectContext);
-  useLayoutEffect(() => {
-    setActiveProject?.(project);
-    return () => setActiveProject?.(null);
-  }, [project, setActiveProject]);
 
   return (
     <nav aria-label="Page sections" className="mb-6 flex gap-1 overflow-x-auto rounded-lg border bg-surface p-1 text-sm">
