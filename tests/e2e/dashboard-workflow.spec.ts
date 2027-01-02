@@ -434,6 +434,16 @@ test("validates form versions and records a submission once", async ({ context }
     await expect(all).toHaveJSProperty("indeterminate", true);
     await actions.getByRole("button", { name: "Clear selection" }).click();
     await expect(actions).toHaveCount(0);
+    const start = await first.getByRole("checkbox").boundingBox();
+    const end = await table.locator("tbody tr").last().getByRole("checkbox").boundingBox();
+    if (!start || !end) throw new Error("Expected two inquiry checkboxes");
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 5 });
+    await page.mouse.up();
+    await expect(actions).toContainText("2 selected");
+    await expect(all).toBeChecked();
+    await all.uncheck();
     await all.check();
     await expect(actions).toContainText("2 selected");
     await actions.getByRole("button", { name: "Archive", exact: true }).click();

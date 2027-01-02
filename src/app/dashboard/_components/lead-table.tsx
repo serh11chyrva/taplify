@@ -10,6 +10,7 @@ import { leadPath } from "@/lib/dashboard/paths";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
 import { LeadChoiceMenu } from "./lead-choice-menu";
 import { Popup } from "./popup";
+import { useLeadSelection } from "./use-lead-selection";
 import { SubmittedTime } from "./submitted-time";
 
 const activeStatuses = ["new", "in_progress", "closed"] as const;
@@ -40,14 +41,10 @@ export function LeadTable({ query, endpoint, columns, rows }: {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
-  const [checked, setChecked] = useState<string[]>([]);
-  const selected = rows.filter((row) => checked.includes(row.id));
+  const selection = useLeadSelection(rows, pending);
+  const { selected, setChecked } = selection;
   const allChecked = selected.length === rows.length;
   const selecting = selected.length > 0;
-
-  function toggle(id: string) {
-    setChecked((current) => current.includes(id) ? current.filter((key) => key !== id) : [...current, id]);
-  }
 
   function updateStatus(status: LeadStatus, row?: Row) {
     if (pending || row?.status === status) return;
@@ -84,17 +81,19 @@ export function LeadTable({ query, endpoint, columns, rows }: {
               {columns.map((column) => <th key={column.key} scope="col" className="whitespace-nowrap p-3">{column.label}</th>)}
             </tr>
           </thead>
-          <tbody className="divide-y">
-            {rows.map((row) => {
+          <tbody ref={selection.body} className="divide-y">
+            {rows.map((row, index) => {
               const href = `${leadPath(row.id)}${query}`;
-              const isChecked = checked.includes(row.id);
+              const isChecked = selection.preview.has(row.id);
               return (
                 <tr key={row.id} data-selected={isChecked}
                   className="group relative hover:bg-muted/50 focus-within:bg-muted/50 data-[selected=true]:bg-muted">
-                  <td className="relative z-10 w-10">
+                  <td className="relative z-10 w-10 touch-none select-none"
+                    onPointerDown={(event) => selection.start(event, index)} onPointerMove={selection.move}
+                    onPointerUp={selection.finish} onPointerCancel={selection.cancel} onLostPointerCapture={selection.cancel}>
                     <SelectionCheckbox label={`Select ${row.title}`} checked={isChecked} disabled={pending}
                       className={selecting ? "" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"}
-                      onChange={() => toggle(row.id)} />
+                      onChange={() => selection.toggle(row.id)} />
                   </td>
                   <th className="max-w-60 py-3 pr-3 data-[read=true]:text-muted-foreground" data-read={row.read} scope="row">
                     <Link href={href} prefetch={false} className="flex items-center gap-1.5 after:absolute after:inset-0">
