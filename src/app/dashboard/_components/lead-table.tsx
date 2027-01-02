@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, ArrowUpRight, ChevronDown, X } from "lucide-react";
+import { Archive, ArrowUpRight, Check, ChevronDown, Minus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { leadStatusLabels, type LeadColumn, type LeadStatus } from "@/lib/dashboard/leads";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
@@ -11,17 +11,27 @@ import { LeadChoiceMenu } from "./lead-choice-menu";
 import { Popup } from "./popup";
 import { SubmittedTime } from "./submitted-time";
 
-const badgeColors: Record<LeadStatus, string> = {
-  new: "border-sky-400/25 bg-sky-400/10 text-sky-300 hover:bg-sky-400/20",
-  in_progress: "border-amber-400/25 bg-amber-400/10 text-amber-300 hover:bg-amber-400/20",
-  closed: "border-emerald-400/25 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/20",
-  archived: "border-zinc-400/25 bg-zinc-400/10 text-zinc-300 hover:bg-zinc-400/20",
-};
-
-const checkboxClass = "size-4 cursor-pointer accent-primary disabled:cursor-wait";
 const activeStatuses = ["new", "in_progress", "closed"] as const;
 
 type Row = { id: string; title: string; status: LeadStatus; values: string[] };
+
+function SelectionCheckbox({ label, checked, indeterminate = false, disabled, onChange, className = "" }: {
+  label: string; checked: boolean; indeterminate?: boolean; disabled: boolean; onChange: () => void; className?: string;
+}) {
+  const Icon = indeterminate ? Minus : Check;
+  return (
+    <label className={`grid size-10 cursor-pointer place-items-center has-disabled:cursor-wait ${className}`}>
+      <input type="checkbox" aria-label={label} checked={checked} disabled={disabled} onChange={onChange}
+        ref={(input) => { if (input) input.indeterminate = indeterminate; }}
+        className="col-start-1 row-start-1 size-4 cursor-inherit appearance-none rounded-[4px] border border-muted-foreground/60
+          bg-background transition-colors checked:bg-muted indeterminate:bg-muted hover:border-foreground
+          focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring forced-colors:appearance-auto" />
+      {(checked || indeterminate) && (
+        <Icon size={13} strokeWidth={2.5} aria-hidden="true" className="pointer-events-none col-start-1 row-start-1 text-foreground forced-colors:hidden" />
+      )}
+    </label>
+  );
+}
 
 export function LeadTable({ base, query, endpoint, columns, rows }: {
   base: string; query: string; endpoint: string; columns: LeadColumn[]; rows: Row[];
@@ -64,10 +74,9 @@ export function LeadTable({ base, query, endpoint, columns, rows }: {
           <caption className="sr-only">Page inquiries</caption>
           <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
             <tr>
-              <th scope="col" className="w-10 pl-3">
-                <input type="checkbox" aria-label="Select all inquiries on this page" checked={allChecked} disabled={pending}
-                  ref={(input) => { if (input) input.indeterminate = selecting && !allChecked; }}
-                  className={`${checkboxClass} block`}
+              <th scope="col" className="w-10">
+                <SelectionCheckbox label="Select all inquiries on this page" checked={allChecked} disabled={pending}
+                  indeterminate={selecting && !allChecked}
                   onChange={() => setChecked(allChecked ? [] : rows.map((row) => row.id))} />
               </th>
               <th scope="col" className="py-3 pr-3 text-left">Inquiry</th>
@@ -82,15 +91,13 @@ export function LeadTable({ base, query, endpoint, columns, rows }: {
                 <tr key={row.id} data-selected={isChecked}
                   className="group relative hover:bg-muted/50 focus-within:bg-muted/50 data-[selected=true]:bg-muted">
                   <td className="relative z-10 w-10">
-                    <label className="grid size-10 cursor-pointer place-items-center">
-                      <input type="checkbox" aria-label={`Select ${row.title}`} checked={isChecked} disabled={pending}
-                        className={`${checkboxClass} ${selecting ? "" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"}`}
-                        onChange={() => toggle(row.id)} />
-                    </label>
+                    <SelectionCheckbox label={`Select ${row.title}`} checked={isChecked} disabled={pending}
+                      className={selecting ? "" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100"}
+                      onChange={() => toggle(row.id)} />
                   </td>
                   <th className="max-w-60 py-3 pr-3" scope="row">
                     <Link href={href} prefetch={false} className="flex items-center gap-1.5 after:absolute after:inset-0">
-                      <span className="min-w-0 truncate">{row.title}</span>
+                      <span className="min-w-0 truncate underline-offset-2 group-hover:underline group-focus-within:underline">{row.title}</span>
                       <ArrowUpRight size={16} aria-hidden="true"
                         className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" />
                     </Link>
@@ -98,7 +105,7 @@ export function LeadTable({ base, query, endpoint, columns, rows }: {
                   {columns.map(({ key }, index) => {
                     if (key === "status") return (
                       <td key={key} className="px-3 py-2">
-                        <LeadChoiceMenu<LeadStatus> label="Status" variant="badge" className={badgeColors[row.status]}
+                        <LeadChoiceMenu<LeadStatus> label="Status" variant="inline"
                           options={leadStatusLabels} value={row.status} disabled={pending}
                           onChange={(status) => updateStatus(status, row)} />
                       </td>
