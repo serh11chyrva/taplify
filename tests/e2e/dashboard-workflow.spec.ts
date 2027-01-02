@@ -11,6 +11,12 @@ test.skip(process.env.TAPLIFY_DASHBOARD_E2E !== "true", "Requires the isolated d
 const origin = "http://127.0.0.1:3000";
 const password = "dashboard-test-only-password";
 
+function dashboardTestDatabase() {
+  const database = process.env.MONGODB_URI;
+  if (!database?.startsWith("mongodb://127.0.0.1:27017/taplify_dashboard_test?")) throw new Error("Expected an isolated dashboard database.");
+  return new MongoClient(database).connect();
+}
+
 async function register(context: BrowserContext) {
   const id = randomUUID();
   const email = `dashboard-${id}@example.test`;
@@ -448,14 +454,35 @@ test("validates form versions and records a submission once", async ({ context }
     await page.mouse.up();
     await expect(actions).toContainText("2 selected");
     await expect(all).toBeChecked();
-    await all.uncheck();
+    await actions.getByRole("button", { name: "Mark as read", exact: true }).click();
+    await expect(page.getByText("0 unread", { exact: true })).toBeVisible();
+    await expect(table.locator('tbody th[data-read="true"]')).toHaveCount(2);
+    await all.check();
+    await actions.getByRole("button", { name: "Mark as unread" }).click();
+    await expect(page.getByText("2 unread", { exact: true })).toBeVisible();
+    await expect(table.locator('tbody th[data-read="false"]')).toHaveCount(2);
     await all.check();
     await expect(actions).toContainText("2 selected");
+    const more = actions.getByRole("button", { name: "More actions" });
+    await more.click();
+    for (const format of ["csv", "json", "xlsx"]) {
+      const href = await actions.getByRole("link", { name: `Export ${format.toUpperCase()}` }).getAttribute("href");
+      const params = new URL(href!, origin).searchParams;
+      expect(params.get("format")).toBe(format);
+      expect(params.get("ids")?.split(",")).toHaveLength(2);
+    }
+    await actions.getByRole("button", { name: "Delete", exact: true }).click();
+    const confirm = page.getByRole("dialog", { name: "Delete 2 inquiries?" });
+    await expect(confirm).toContainText("internal notes");
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(actions).toContainText("2 selected");
+    await more.click();
     await actions.getByRole("button", { name: "Archive", exact: true }).click();
     await expect(page.getByRole("heading", { name: "No inquiries in the inbox" })).toBeVisible();
 
     await page.goto(`${leadsPath}?status=archived`);
     await expect(table.getByRole("button", { name: "Status: Archived" })).toHaveCount(2);
+    await expect(page.getByText("0 unread", { exact: true })).toBeVisible();
     await all.check();
     await actions.getByRole("button", { name: "Change status" }).click();
     await actions.getByRole("button", { name: "In Progress" }).click();
@@ -612,12 +639,10 @@ test("verifies invitation recipients, enforces roles, and revokes access", async
     expect((await editor.request.post(`${editorEndpoint}/accept`)).status()).toBe(403);
 
     const outdated = await invite(operating.email, "operator");
-    const database = process.env.MONGODB_URI;
-    if (!database?.startsWith("mongodb://127.0.0.1:27017/taplify_dashboard_test?")) throw new Error("Expected an isolated dashboard database.");
     const teamLead = {
       _id: randomUUID(), organizationId, pageId, submittedAt: new Date(), status: "new", formVersion: 1, answers: [],
     };
-    const mongo = await new MongoClient(database).connect();
+    const mongo = await dashboardTestDatabase();
     try {
       await mongo.db("taplify_dashboard_test").collection<typeof teamLead>("leads").insertOne(teamLead);
       await mongo.db("taplify_dashboard_test").collection<{ _id: string; expiresAt: Date }>("organization_invitations")
@@ -700,4 +725,41 @@ test("verifies invitation recipients, enforces roles, and revokes access", async
     await editor.close();
     await operator.close();
   }
+});
+
+test("keeps filters when deleting the last page of selected inquiries", async ({ context }) => {
+  const { organizationId, page } = await register(context);
+  const created = await context.request.post(`/api/organizations/${organizationId}/pages`, {
+    data: { name: "Pagination", type: "Personal", requestId: randomUUID() },
+  });
+  expect(created.status()).toBe(201);
+  const { id: pageId } = await created.json();
+  const records = Array.from({ length: 27 }, (_, index) => ({
+    _id: randomUUID(), organizationId, pageId, status: "new", submittedAt: new Date(Date.now() - index * 1000),
+    formVersion: 1, answers: [], source: "pagination",
+  }));
+  const mongo = await dashboardTestDatabase();
+  try {
+    await mongo.db("taplify_dashboard_test").collection<typeof records[number]>("leads").insertMany(records);
+  } finally {
+    await mongo.close();
+  }
+
+  const inbox = `${pagePath(pageId)}/leads?search=pagination&read=unread`;
+  await page.goto(inbox);
+  await expect(page.getByText("27 inquiries (25 shown)", { exact: true })).toBeVisible();
+  const pages = page.getByRole("navigation", { name: "Inquiry pages" });
+  await expect(pages.getByRole("button", { name: "Previous page" })).toBeDisabled();
+  await pages.getByRole("link", { name: "Page 2" }).click();
+  await expect(page).toHaveURL(`${origin}${inbox}&page=2`);
+  await expect(pages.getByRole("link", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("27 inquiries (2 shown)", { exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Select all inquiries on this page" }).check();
+  const actions = page.getByRole("group", { name: "Selected inquiries" });
+  await actions.getByRole("button", { name: "More actions" }).click();
+  await actions.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("dialog", { name: "Delete 2 inquiries?" }).getByRole("button", { name: "Delete 2 inquiries" }).click();
+  await expect(page).toHaveURL(`${origin}${inbox}`);
+  await expect(page.getByText("25 inquiries (25 shown)", { exact: true })).toBeVisible();
+  await expect(pages).toHaveCount(0);
 });

@@ -3,17 +3,14 @@
 import { useState, useTransition } from "react";
 import Link from "./dashboard-link";
 import { useRouter } from "next/navigation";
-import { Archive, ArrowUpRight, Check, ChevronDown, Minus, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowUpRight, Check, Minus } from "lucide-react";
 import { leadStatusLabels, type LeadColumn, type LeadStatus } from "@/lib/dashboard/leads";
 import { leadPath } from "@/lib/dashboard/paths";
 import { dashboardRequest, jsonRequest, requestMessage } from "@/lib/dashboard/request";
 import { LeadChoiceMenu } from "./lead-choice-menu";
-import { Popup } from "./popup";
+import { LeadBulkActions } from "./lead-bulk-actions";
 import { useLeadSelection } from "./use-lead-selection";
 import { SubmittedTime } from "./submitted-time";
-
-const activeStatuses = ["new", "in_progress", "closed"] as const;
 
 type Row = { id: string; title: string; read: boolean; status: LeadStatus; values: string[] };
 
@@ -35,8 +32,8 @@ function SelectionCheckbox({ label, checked, indeterminate = false, disabled, on
   );
 }
 
-export function LeadTable({ query, endpoint, columns, rows }: {
-  query: string; endpoint: string; columns: LeadColumn[]; rows: Row[];
+export function LeadTable({ query, endpoint, columns, rows, canDelete, canExport }: {
+  query: string; endpoint: string; columns: LeadColumn[]; rows: Row[]; canDelete: boolean; canExport: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -46,15 +43,15 @@ export function LeadTable({ query, endpoint, columns, rows }: {
   const allChecked = selected.length === rows.length;
   const selecting = selected.length > 0;
 
-  function updateStatus(status: LeadStatus, row?: Row) {
-    if (pending || row?.status === status) return;
+  function update(change: { status: LeadStatus } | { read: boolean }, row?: Row) {
+    if (pending || (row && "status" in change && row.status === change.status)) return;
     setError("");
     startTransition(async () => {
       try {
         if (row) {
-          await dashboardRequest(`${endpoint}/${row.id}`, jsonRequest("PATCH", { status }));
+          await dashboardRequest(`${endpoint}/${row.id}`, jsonRequest("PATCH", change));
         } else {
-          await dashboardRequest(endpoint, jsonRequest("PATCH", { ids: selected.map((item) => item.id), status }));
+          await dashboardRequest(endpoint, jsonRequest("PATCH", { ids: selected.map((item) => item.id), ...change }));
           setChecked([]);
         }
         router.refresh();
@@ -107,7 +104,7 @@ export function LeadTable({ query, endpoint, columns, rows }: {
                       <td key={key} className="px-3 py-2">
                         <LeadChoiceMenu<LeadStatus> label="Status" variant="inline"
                           options={leadStatusLabels} value={row.status} disabled={pending}
-                          onChange={(status) => updateStatus(status, row)} />
+                          onChange={(status) => update({ status }, row)} />
                       </td>
                     );
                     if (key === "submittedAt") return (
@@ -126,27 +123,8 @@ export function LeadTable({ query, endpoint, columns, rows }: {
         </table>
       </div>
       {selecting && (
-        <div role="group" aria-label="Selected inquiries"
-          className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-surface px-3 py-2 shadow-lg">
-          <span className="mr-auto text-sm font-medium" aria-live="polite">{selected.length} selected</span>
-          <Popup label="Change status" disabled={pending}
-            className="flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted disabled:opacity-50"
-            trigger={<>Change status <ChevronDown size={15} aria-hidden="true" /></>}>
-            {activeStatuses.map((status) => (
-              <Button key={status} type="button" variant="ghost" size="sm" className="w-full justify-start"
-                onClick={() => updateStatus(status)}>{leadStatusLabels[status]}</Button>
-            ))}
-          </Popup>
-          {selected.some((row) => row.status !== "archived") && (
-            <Button type="button" size="sm" disabled={pending} onClick={() => updateStatus("archived")}>
-              <Archive size={15} aria-hidden="true" /> Archive
-            </Button>
-          )}
-          <Button type="button" variant="ghost" size="icon" className="size-9" disabled={pending}
-            title="Clear selection" aria-label="Clear selection" onClick={() => setChecked([])}>
-            <X size={16} aria-hidden="true" />
-          </Button>
-        </div>
+        <LeadBulkActions selected={selected} endpoint={endpoint} pending={pending} canDelete={canDelete}
+          canExport={canExport} update={update} clear={() => setChecked([])} />
       )}
     </>
   );

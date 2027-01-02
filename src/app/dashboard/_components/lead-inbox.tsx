@@ -36,8 +36,8 @@ function LeadPagination({ base, filters, total, size, shown }: {
   );
 }
 
-export function LeadInbox({ base, api, canExport, columns, filters, items, size, total, unread }: {
-  base: string; api: string; canExport: boolean; columns: { available: LeadColumn[]; selected: string[]; automatic: boolean };
+export function LeadInbox({ base, api, canExport, canDelete, columns, filters, items, size, total, unread }: {
+  base: string; api: string; canExport: boolean; canDelete: boolean; columns: { available: LeadColumn[]; selected: string[]; automatic: boolean };
   filters: LeadFilters; items: Lead[]; size: number; total: number; unread: number;
 }) {
   const query = leadQueryString(filters);
@@ -65,7 +65,7 @@ export function LeadInbox({ base, api, canExport, columns, filters, items, size,
       {items.length ? (
         <div className="overflow-clip rounded-xl border bg-surface">
           <LeadTable key={`${base}${query}`} query={query} endpoint={`${api}/leads`} columns={selected}
-            rows={items.map((lead) => ({
+            canDelete={canDelete} canExport={canExport} rows={items.map((lead) => ({
               id: lead.id, title: leadTitle(lead), status: lead.status, read: lead.readAt !== null,
               values: selected.map((column) => leadColumnValue(lead, column.key)),
             }))} />
